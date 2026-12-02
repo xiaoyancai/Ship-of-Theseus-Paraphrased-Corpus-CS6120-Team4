@@ -1,0 +1,30 @@
+{
+  "complete_chains": 132659,
+  "stage_rows": 530636,
+  "datasets": [
+    "cmv",
+    "eli5",
+    "sci_gen",
+    "tldr",
+    "wp",
+    "xsum",
+    "yelp"
+  ],
+  "paraphrasers": [
+    "ChatGPT",
+    "Dipper",
+    "Dipper(high)",
+    "Dipper(low)",
+    "PaLM",
+    "Pegasus(full)",
+    "Pegasus(slight)"
+  ],
+  "source_categories": {
+    "LLM": 448804,
+    "Human": 81832
+  },
+  "text_chain_status": "verified complete T0\u2013T3 texts",
+  "lexical_stage_rows": 14872,
+  "lexical_chains": 3718,
+  "lexical_scope": "Existing Update 1 complete Human-origin Yelp/XSum chains, four canonical paraphrasers"
+}
