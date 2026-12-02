@@ -94,3 +94,19 @@ Full feature extraction may be time-consuming. To run automated checks:
 ```bash
 python -m pytest -q
 ```
+
+## Final Project: Style Audit Handoff
+
+With `data/processed/update2_features.pkl` available, run:
+
+```bash
+python -m src.final_style_audit
+```
+
+This checks the uniqueness and T0–T3 completeness of the seven-domain feature
+table and creates `data/results/final/style_audit_document_metrics.csv`, two small
+summary CSVs, an alignment report, and two figures in `figures/final/`. The full
+document-level CSV is ignored by Git because it is large; regenerate it from the
+shared feature pickle. If `data/processed/update2_chains.pkl` is also present,
+the command additionally checks all four text versions and their exact coverage.
+See `docs/final_style_audit_handoff.md` for the verified coverage and handoff scope.

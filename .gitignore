@@ -33,4 +33,7 @@ data/processed/update2_chains.pkl
 data/processed/update2_features.pkl
 data/processed/update2_features_sample.pkl
 
+# Regenerated full document-level style audit (~234 MB)
+data/results/final/style_audit_document_metrics.csv
+
 data/results/update2/rq2_authorship_model.joblib
