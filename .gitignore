@@ -37,3 +37,9 @@ data/processed/update2_features_sample.pkl
 data/results/final/style_audit_document_metrics.csv
 
 data/results/update2/rq2_authorship_model.joblib
+
+# Update 3 large/local outputs (multimodal audit)
+data/processed/update3_multimodal_scores*.parquet
+data/results/update3_sample/
+figures/update3_sample/
+data/dashboard_sample/

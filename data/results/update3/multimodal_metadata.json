@@ -1,0 +1,167 @@
+{
+  "limited_run": false,
+  "n_chains": 132659,
+  "n_unique_texts": 411463,
+  "n_chain_pairs": 397977,
+  "n_random_pairs": 7000,
+  "n_sample_pairs": 4425,
+  "metrics": {
+    "bleu": {
+      "family": "skin",
+      "label": "BLEU",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "word_1gram_f1": {
+      "family": "skin",
+      "label": "Word unigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "word_2gram_f1": {
+      "family": "skin",
+      "label": "Word bigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "word_3gram_f1": {
+      "family": "skin",
+      "label": "Word trigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "rougeL_f1": {
+      "family": "skin",
+      "label": "ROUGE-L F1 (sample)",
+      "kind": "similarity",
+      "sample_only": true
+    },
+    "pos_1gram_f1": {
+      "family": "skeleton",
+      "label": "POS unigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "pos_2gram_f1": {
+      "family": "skeleton",
+      "label": "POS bigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "pos_3gram_f1": {
+      "family": "skeleton",
+      "label": "POS trigram overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "dep_triple_f1": {
+      "family": "skeleton",
+      "label": "Dependency-triple overlap",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "pos_tv": {
+      "family": "skeleton",
+      "label": "POS distribution (TV)",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "dependency_depth_absdiff": {
+      "family": "skeleton",
+      "label": "Dependency depth |\u0394|",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "sbert_cosine": {
+      "family": "meaning",
+      "label": "SBERT cosine",
+      "kind": "similarity",
+      "sample_only": false
+    },
+    "bertscore_f1": {
+      "family": "meaning",
+      "label": "BERTScore F1 (sample)",
+      "kind": "similarity",
+      "sample_only": true
+    },
+    "type_token_ratio_dist": {
+      "family": "style",
+      "label": "Type-token ratio",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "sentence_length_mean_dist": {
+      "family": "style",
+      "label": "Mean sentence length",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "sentence_length_variance_dist": {
+      "family": "style",
+      "label": "Sentence-length variance",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "punctuation_frequency_dist": {
+      "family": "style",
+      "label": "Punctuation frequency",
+      "kind": "distance",
+      "sample_only": false
+    },
+    "average_word_length_dist": {
+      "family": "style",
+      "label": "Average word length",
+      "kind": "distance",
+      "sample_only": false
+    }
+  },
+  "tokenization": "spaCy en_core_web_sm, all non-space tokens; words lowercased; UPOS tags",
+  "spacy_version": "3.7.5",
+  "bleu": "sacrebleu.sentence_bleu / 100 (13a tokenizer)",
+  "rougeL": "rouge_score RougeScorer(['rougeL'], use_stemmer=True), sample only",
+  "sbert": {
+    "model": "sentence-transformers/all-MiniLM-L6-v2",
+    "window_words": 160,
+    "pooling": "length-weighted mean of normalized window embeddings, re-normalized"
+  },
+  "bertscore": {
+    "model": "distilbert-base-uncased",
+    "rescale_with_baseline": false,
+    "per_cell": 30,
+    "random_pairs_per_dataset": 200
+  },
+  "device": "mps",
+  "normalization": "departure / mean departure of random same-dataset T0 pairs with different group_id",
+  "front_load_share": "sum normalized departure at T1 / sum at T3, chains with both",
+  "bootstrap": {
+    "samples": 1000,
+    "cluster": "group_id",
+    "scopes": [
+      "canonical",
+      "all",
+      "paraphraser"
+    ],
+    "interval": "percentile 95%"
+  },
+  "headline_scope": {
+    "name": "canonical",
+    "paraphrasers": [
+      "ChatGPT",
+      "PaLM",
+      "Dipper",
+      "Pegasus(full)"
+    ]
+  },
+  "random_pairs_per_dataset": 1000,
+  "seed": 42,
+  "cache_dir": "data/cache/multimodal_audit/4fd6b89e733ecc3d",
+  "scores_file": "data/processed/update3_multimodal_scores.parquet",
+  "timings_min": {
+    "lexstruct_min": 0.01,
+    "sbert_min": 0.01,
+    "bertscore_min": 0.0,
+    "features_min": 0.01,
+    "summary_min": 0.28
+  },
+  "total_min": 0.4
+}

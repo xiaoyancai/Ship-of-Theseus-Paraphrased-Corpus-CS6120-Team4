@@ -71,6 +71,29 @@ python -m src.identity_trajectory
 python -m src.paraphraser_fingerprint
 ```
 
+## Update 3 — RQ1 Multi-Modal Similarity Audit
+
+`src/multimodal_audit.py` compares every rewrite (T1–T3) with its own T0 across all 132,659 chains. It uses four families of measures:
+
+- **Skin (vocabulary):** BLEU, plus word 1/2/3-gram overlap.
+- **Skeleton (structure):** POS 1/2/3-gram overlap, dependency-triple overlap, POS-distribution drift, and dependency-depth change.
+- **Meaning:** SBERT cosine (`all-MiniLM-L6-v2`).
+- **Style:** the five stylometric features.
+
+ROUGE-L and BERTScore are computed on a stratified sample. Each departure is divided by the departure between two unrelated originals from the same dataset, so all metrics share one scale: 0 means identical to T0, 1 means as different as an unrelated text.
+
+```bash
+python -m src.multimodal_audit --limit-origins 60   # quick check, writes *_sample outputs
+python -m src.multimodal_audit                      # full run (≈1–1.5 h on an 8-core laptop; cached and resumable)
+```
+
+Outputs:
+
+- `data/results/update3/multimodal_*.csv` — summaries, fragility rankings, chance baselines, metadata.
+- `figures/update3/fragility_ranking.png` and `skeleton_vs_skin.png`.
+- `data/dashboard/sample.parquet` and `schema.json` — the input for the Streamlit app.
+- `data/processed/update3_multimodal_scores.parquet` — per-chain scores. This file is gitignored and shared via Drive.
+
 ## Outputs
 
 - `data/results/update2/` — RQ1–RQ3 CSV/JSON results.

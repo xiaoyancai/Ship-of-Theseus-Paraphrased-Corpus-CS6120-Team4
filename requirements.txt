@@ -13,3 +13,8 @@ spacy>=3.7,<3.8
 en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.7.1/en_core_web_sm-3.7.1-py3-none-any.whl
 # Required by spaCy 3.7 CLI imports with newer Typer releases
 click>=8,<9
+# Update 3: RQ1 multi-modal audit and dashboard
+sentence-transformers>=3,<6
+# pyarrow 22+ requires NumPy 2; this project pins numpy<2
+pyarrow>=14,<22
+streamlit>=1.30,<2

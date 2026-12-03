@@ -1,0 +1,173 @@
+{
+  "description": "Dashboard sample: one row per chain x stage (t0-t3).",
+  "n_chains": 294,
+  "n_rows": 1176,
+  "id_columns": [
+    "chain_id",
+    "chain_idx",
+    "dataset",
+    "key",
+    "source",
+    "source_group",
+    "paraphraser",
+    "group_id",
+    "stage"
+  ],
+  "text_column": "text",
+  "feature_columns": [
+    "pos_ADJ",
+    "pos_ADP",
+    "pos_ADV",
+    "pos_AUX",
+    "pos_CCONJ",
+    "pos_DET",
+    "pos_INTJ",
+    "pos_NOUN",
+    "pos_NUM",
+    "pos_PART",
+    "pos_PRON",
+    "pos_PROPN",
+    "pos_PUNCT",
+    "pos_SCONJ",
+    "pos_SYM",
+    "pos_VERB",
+    "pos_X",
+    "dependency_depth",
+    "type_token_ratio",
+    "sentence_length_mean",
+    "sentence_length_variance",
+    "punctuation_frequency",
+    "average_word_length"
+  ],
+  "metric_columns": {
+    "bleu": {
+      "family": "skin",
+      "label": "BLEU",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "word_1gram_f1": {
+      "family": "skin",
+      "label": "Word unigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "word_2gram_f1": {
+      "family": "skin",
+      "label": "Word bigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "word_3gram_f1": {
+      "family": "skin",
+      "label": "Word trigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "rougeL_f1": {
+      "family": "skin",
+      "label": "ROUGE-L F1 (sample)",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "pos_1gram_f1": {
+      "family": "skeleton",
+      "label": "POS unigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "pos_2gram_f1": {
+      "family": "skeleton",
+      "label": "POS bigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "pos_3gram_f1": {
+      "family": "skeleton",
+      "label": "POS trigram overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "dep_triple_f1": {
+      "family": "skeleton",
+      "label": "Dependency-triple overlap",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "pos_tv": {
+      "family": "skeleton",
+      "label": "POS distribution (TV)",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "dependency_depth_absdiff": {
+      "family": "skeleton",
+      "label": "Dependency depth |\u0394|",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "sbert_cosine": {
+      "family": "meaning",
+      "label": "SBERT cosine",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "bertscore_f1": {
+      "family": "meaning",
+      "label": "BERTScore F1 (sample)",
+      "kind": "similarity",
+      "meaning": "similarity to T0 (T0 = 1)"
+    },
+    "type_token_ratio_dist": {
+      "family": "style",
+      "label": "Type-token ratio",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "sentence_length_mean_dist": {
+      "family": "style",
+      "label": "Mean sentence length",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "sentence_length_variance_dist": {
+      "family": "style",
+      "label": "Sentence-length variance",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "punctuation_frequency_dist": {
+      "family": "style",
+      "label": "Punctuation frequency",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    },
+    "average_word_length_dist": {
+      "family": "style",
+      "label": "Average word length",
+      "kind": "distance",
+      "meaning": "distance from T0 (T0 = 0)"
+    }
+  },
+  "normalized_columns": {
+    "norm_bleu": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_word_1gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_word_2gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_word_3gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_rougeL_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_pos_1gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_pos_2gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_pos_3gram_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_dep_triple_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_pos_tv": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_dependency_depth_absdiff": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_sbert_cosine": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_bertscore_f1": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_type_token_ratio_dist": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_sentence_length_mean_dist": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_sentence_length_variance_dist": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_punctuation_frequency_dist": "departure from T0 / chance departure between unrelated same-dataset originals",
+    "norm_average_word_length_dist": "departure from T0 / chance departure between unrelated same-dataset originals"
+  },
+  "notes": "rougeL_f1 and bertscore_f1 are computed for every dashboard chain."
+}
