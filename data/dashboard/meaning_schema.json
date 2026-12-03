@@ -1,0 +1,18 @@
+{
+  "meaning_scores.parquet": {
+    "join": "chain_id + stage onto sample.parquet (t1-t3; T0 is 1 by definition)",
+    "nli_fwd": "share of Tg sentences entailed by T0 (low = added content)",
+    "nli_bwd": "share of T0 sentences entailed by Tg (low = dropped content)",
+    "nli_contra_fwd": "share of Tg sentences not entailed and contradicted by some T0 window",
+    "nli_zs_fwd / nli_zs_bwd": "mean best (P(entail) - P(contradiction)), -1..1",
+    "nli_f1": "harmonic mean of nli_fwd and nli_bwd",
+    "nli_preserved": "1 if nli_fwd >= 0.5 and nli_bwd >= 0.5"
+  },
+  "meaning_examples.parquet": {
+    "category": "meaning_kept_words_replaced | meaning_drift | typical | sbert_high_nli_low",
+    "t0_text / tg_text": "original and rewrite (stage column, T3)"
+  },
+  "nli_model": "cross-encoder/nli-deberta-v3-large",
+  "method": "sentence-level NLI; a hypothesis sentence counts as entailed if any [1, 3]-sentence premise window entails it (p >= 0.5)",
+  "chance_nli_f1": 0.15890034445957177
+}

@@ -24,18 +24,18 @@ LABELS = ['ChatGPT', 'PaLM', 'Dipper', 'Pegasus']
 MAPPING = {'ChatGPT': 'ChatGPT', 'PaLM': 'PaLM', 'Dipper': 'Dipper', 'Pegasus(full)': 'Pegasus'}
 
 
-def prepare_data(frame):
+def prepare_data(frame, stage='t1'):
     required = {'dataset', 'key', 'source', 'source_group', 'group_id', 'stage', 'paraphraser', *FEATURES}
     if required - set(frame):
         raise ValueError(f'Missing columns: {sorted(required - set(frame))}')
-    data = frame.loc[frame.stage.str.lower().eq('t1') & frame.paraphraser.isin(MAPPING)].copy()
+    data = frame.loc[frame.stage.str.lower().eq(stage) & frame.paraphraser.isin(MAPPING)].copy()
     if data.empty or data[list(required - set(FEATURES))].isna().any().any():
-        raise ValueError('Empty T1 data or missing identifiers')
+        raise ValueError(f'Empty {stage.upper()} data or missing identifiers')
     data['label'] = data.paraphraser.map(MAPPING)
     if set(data.label) != set(LABELS):
         raise ValueError('All four target classes are required')
     if data.duplicated(['dataset', 'key', 'source', 'paraphraser']).any():
-        raise ValueError('Duplicate T1 document/paraphraser rows')
+        raise ValueError(f'Duplicate {stage.upper()} document/paraphraser rows')
     if data.groupby(['dataset', 'key']).group_id.nunique().gt(1).any():
         raise ValueError('A document key maps to multiple group_id values')
     if data.groupby('group_id').dataset.nunique().gt(1).any():
@@ -44,6 +44,14 @@ def prepare_data(frame):
     if np.isinf(values).any():
         raise ValueError('Infinite feature values')
     return data
+
+
+def make_models(seed=42):
+    return {
+        'majority_baseline': DummyClassifier(strategy='most_frequent'),
+        'logistic_regression': make_pipeline(SimpleImputer(strategy='median'), StandardScaler(), LogisticRegression(max_iter=2000, class_weight='balanced', random_state=seed)),
+        'random_forest': make_pipeline(SimpleImputer(strategy='median'), RandomForestClassifier(n_estimators=200, min_samples_leaf=3, class_weight='balanced', random_state=seed, n_jobs=-1)),
+    }
 
 
 def score(y, pred):
@@ -61,11 +69,7 @@ def run(input_path, output_dir, figure_dir, seed=42):
     if set(train.label) != set(LABELS) or set(test.label) != set(LABELS):
         raise ValueError('Split must contain all classes')
     assignments.to_csv(output_dir / 'rq3_group_split.csv', index=False)
-    models = {
-        'majority_baseline': DummyClassifier(strategy='most_frequent'),
-        'logistic_regression': make_pipeline(SimpleImputer(strategy='median'), StandardScaler(), LogisticRegression(max_iter=2000, class_weight='balanced', random_state=seed)),
-        'random_forest': make_pipeline(SimpleImputer(strategy='median'), RandomForestClassifier(n_estimators=200, min_samples_leaf=3, class_weight='balanced', random_state=seed, n_jobs=-1)),
-    }
+    models = make_models(seed)
     metrics, subgroup, counts, reports = [], [], [], []
     predictions = test[['dataset', 'key', 'source', 'source_group', 'group_id', 'paraphraser', 'label']].copy()
     for name, model in models.items():

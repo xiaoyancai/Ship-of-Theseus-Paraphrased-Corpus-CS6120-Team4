@@ -1,0 +1,11 @@
+subset,metric,spearman_rho_with_nli_f1,n
+all 7 settings,sbert_cosine,0.7518558369973058,882
+all 7 settings,bertscore_f1,0.7198550634768076,882
+all 7 settings,bleu,0.7098313706809866,882
+all 7 settings,word_2gram_f1,0.6740255045499772,882
+all 7 settings,pos_2gram_f1,0.7068354320690606,882
+without Dipper(high),sbert_cosine,0.6394311460366829,756
+without Dipper(high),bertscore_f1,0.5952410907643699,756
+without Dipper(high),bleu,0.5789219108477373,756
+without Dipper(high),word_2gram_f1,0.5229706785816441,756
+without Dipper(high),pos_2gram_f1,0.5987422975345359,756

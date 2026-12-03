@@ -143,7 +143,7 @@ def fit_tsne_projection(
         perplexity=perplexity,
         init="pca",
         learning_rate="auto",
-        n_iter=1000,
+        max_iter=1000,
         random_state=random_state,
     )
     coordinates = model.fit_transform(scaled)

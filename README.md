@@ -101,7 +101,7 @@ Outputs:
 - `docs/update2_rq3_fingerprint.md` — RQ3 method and findings.
 - `data/results/update1_*.csv` and `figures/update1_*.png` — original lexical/semantic baselines.
 
-Notebook 05 also exports `pos_tag_frequency_by_stage.csv` and `pos_tag_signed_changes.png` when its new POS-frequency section is run. These outputs are being added with the Member 1 updates.
+Notebook 05 also exports `pos_tag_frequency_by_stage.csv` and `pos_tag_signed_changes.png` from its POS-frequency section.
 
 ## Rebuild Data (Optional)
 
@@ -132,3 +132,60 @@ summary CSVs, an alignment report, and two figures in `figures/final/`. The full
 document-level CSV is ignored by Git because it is large; regenerate it from the
 shared feature pickle. If `data/processed/update2_chains.pkl` is also present,
 the command additionally checks all four text versions and their exact coverage.
+
+## Final Project: Meaning Audit (RQ1)
+
+Checks whether meaning survives to T3 with sentence-level NLI
+(`cross-encoder/nli-deberta-v3-large`) in both directions: T0 ⇒ Tg (no added
+content) and Tg ⇒ T0 (no dropped content). It runs on the 294 dashboard chains
+from `data/dashboard/sample.parquet`, plus 210 unrelated same-dataset T0 pairs
+as the chance level, so no Drive download is needed. It takes about 20 minutes
+on a CUDA GPU.
+
+```bash
+python -m src.meaning_audit
+```
+
+Outputs:
+
+- `data/results/final/meaning_summary.csv`: SBERT, BERTScore, BLEU and NLI by paraphraser, source and stage, with group-bootstrap 95% CIs.
+- `meaning_pair_scores.csv`, `meaning_metric_agreement.csv`, `meaning_examples.csv` and `family_decay_canonical.csv` in the same folder.
+- `figures/final/meaning_vs_iteration.png` and `style_vs_meaning_decay.png`.
+- `data/dashboard/meaning_scores.parquet` (join on `chain_id` + `stage`), `meaning_examples.parquet` and `meaning_schema.json` for the Streamlit app.
+
+## Final Project: Raw-Corpus Check
+
+With the raw CSVs in `data/raw/paraphrased_datasets/`, this measures how often a
+first rewrite shares almost no vocabulary with its original:
+
+```bash
+python -m src.corpus_checks
+```
+
+It writes `data/results/final/raw_t1_overlap.csv`. Dipper(high) T1 has word
+Jaccard < 0.1 with its T0 for 16–88% of documents, depending on the dataset.
+Every other setting is at most 3%. These texts are unrelated rewrites in the
+released corpus, not an alignment error, so treat Dipper(high) as content
+replacement rather than paraphrase.
+
+## Final Project: RQ3 Follow-up
+
+With `data/processed/update2_features.pkl` available, run:
+
+```bash
+python -m src.fingerprint_analysis
+```
+
+This adds four analyses to the RQ3 classifier, using the same key-disjoint
+split as `src.paraphraser_fingerprint`:
+
+- group-bootstrap CIs for accuracy and macro-F1;
+- random-forest permutation importance for single features and for jointly permuted feature groups;
+- class-pair separability against confusion rates, which explains the PaLM errors;
+- train/test transfer across T1–T3;
+- leave-one-dataset-out tests at T1.
+
+If `data/processed/update3_multimodal_scores.parquet` exists, it also tests the
+T0-relative change features from the multimodal audit. Outputs go to
+`data/results/final/rq3_*.csv`, `figures/final/rq3_permutation_importance.png`
+and `figures/final/rq3_stage_persistence.png`.

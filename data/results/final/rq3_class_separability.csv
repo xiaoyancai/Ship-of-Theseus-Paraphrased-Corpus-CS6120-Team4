@@ -1,0 +1,7 @@
+pair,max_abs_smd,top_feature,second_feature,mean_abs_smd,n_features_abs_smd_over_0_5,share_ChatGPT_predicted_PaLM,share_PaLM_predicted_ChatGPT,pair_confusion_rate,share_ChatGPT_predicted_Dipper,share_Dipper_predicted_ChatGPT,share_ChatGPT_predicted_Pegasus,share_Pegasus_predicted_ChatGPT,share_PaLM_predicted_Dipper,share_Dipper_predicted_PaLM,share_PaLM_predicted_Pegasus,share_Pegasus_predicted_PaLM,share_Dipper_predicted_Pegasus,share_Pegasus_predicted_Dipper
+ChatGPT vs PaLM,0.7361135397984818,average_word_length,pos_AUX,0.1567283757321708,2,0.131640931693274,0.2640515222482436,0.19414121873704573,,,,,,,,,,
+PaLM vs Dipper,0.5105219527785992,average_word_length,pos_DET,0.15155979802161976,1,,,0.17176567430374537,,,,,0.21662763466042154,0.1321972631035373,,,,
+Dipper vs Pegasus,0.629489741962402,pos_PUNCT,sentence_length_mean,0.23765026023603927,4,,,0.10692148760330579,,,,,,,,,0.12006196746707978,0.09377421854817876
+PaLM vs Pegasus,0.5002399762491233,pos_PUNCT,dependency_depth,0.19144549756602477,1,,,0.10525593522711678,,,,,,,0.1375878220140515,0.07672436063032809,,
+ChatGPT vs Dipper,1.3180619171340242,average_word_length,type_token_ratio,0.2619543932063992,3,,,0.08630101377696907,0.08872023030620256,0.0839142783372063,,,,,,,,
+ChatGPT vs Pegasus,1.053579623169942,average_word_length,pos_AUX,0.3039658724767118,6,,,0.06149245969838794,,,0.058361685422664226,0.06458279514337381,,,,,,
