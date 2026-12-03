@@ -24,7 +24,8 @@
     "Human": 81832
   },
   "text_chain_status": "verified complete T0\u2013T3 texts",
-  "lexical_stage_rows": 14872,
-  "lexical_chains": 3718,
-  "lexical_scope": "Existing Update 1 complete Human-origin Yelp/XSum chains, four canonical paraphrasers"
+  "lexical_scored_stage_rows": 397977,
+  "lexical_chains": 132659,
+  "lexical_scope": "Full corpus, seven datasets, all sources and seven paraphraser settings (T1\u2013T3); T0 is self-overlap",
+  "rougeL_scored_stage_rows": 4425
 }

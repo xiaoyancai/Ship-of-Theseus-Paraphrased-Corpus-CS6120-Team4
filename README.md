@@ -120,18 +120,24 @@ python -m pytest -q
 
 ## Final Project: Style Audit Handoff
 
-With `data/processed/update2_features.pkl` available, run:
+Place `update2_features.pkl` and `update3_multimodal_scores.parquet` in
+`data/processed/` (see the Update 3 download link above), then run:
 
 ```bash
 python -m src.final_style_audit
 ```
 
-This checks the uniqueness and T0–T3 completeness of the seven-domain feature
-table and creates `data/results/final/style_audit_document_metrics.csv`, two small
-summary CSVs, an alignment report, and two figures in `figures/final/`. The full
-document-level CSV is ignored by Git because it is large; regenerate it from the
-shared feature pickle. If `data/processed/update2_chains.pkl` is also present,
-the command additionally checks all four text versions and their exact coverage.
+This checks T0–T3 feature alignment and matches the full-corpus lexical scores
+for all 132,659 chains (T1–T3) to the same documents' POS and dependency-depth
+features. It creates `data/results/final/style_audit_document_metrics.csv`, two
+small summary CSVs, an alignment report, and two figures in `figures/final/`.
+The lexical/structural comparison uses BLEU and word unigram F1, both available
+for the full corpus; ROUGE-L is retained in the document-level output where
+available but is too sparse for this full-corpus figure. T0 lexical overlap is
+the self-comparison baseline of 1. The full document-level CSV is ignored by
+Git because it is large; regenerate it from the shared input files. If
+`data/processed/update2_chains.pkl` is also present, the command additionally
+checks all four text versions and their exact coverage.
 
 ## Final Project: Meaning Audit (RQ1)
 

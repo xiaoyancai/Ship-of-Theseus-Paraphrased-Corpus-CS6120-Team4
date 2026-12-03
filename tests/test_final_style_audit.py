@@ -22,8 +22,11 @@ def sample_features():
 def sample_lexical():
     return pd.DataFrame([
         dict(dataset="xsum", key="sample-1", source="Human", paraphraser=paraphraser,
-             generation=stage, bleu=1. - i * .2, rougeL_f1=1. - i * .1)
-        for paraphraser in ["ChatGPT", "Pegasus"] for i, stage in enumerate(STAGES)
+             group_id="xsum::sample-1", source_group="Human", stage=stage,
+             bleu=1. - i * .2, word_1gram_f1=1. - i * .1,
+             word_2gram_f1=1. - i * .15, rougeL_f1=None,
+             pos_tv=i * .1, dependency_depth_absdiff=float(i))
+        for paraphraser in ["ChatGPT", "Pegasus(full)"] for i, stage in enumerate(STAGES[1:], 1)
     ])
 
 
@@ -32,10 +35,12 @@ def test_alignment_and_matched_drift():
     assert validate_alignment(features)["complete_chains"] == 2
     details, report = document_metrics(features, sample_lexical())
     assert report["lexical_chains"] == 2
+    assert report["lexical_scored_stage_rows"] == 6
     t3 = details[details.stage.eq("t3")]
     assert t3.pos_total_variation.round(6).tolist() == [.3, .3]
     assert t3.depth_absolute_change.tolist() == [3., 3.]
-    assert t3.rougeL_f1.round(6).tolist() == [.7, .7]
+    assert t3.word_1gram_f1.round(6).tolist() == [.7, .7]
+    assert details.loc[details.stage.eq("t0"), "bleu"].eq(1).all()
 
 
 def test_missing_stage_or_duplicate_fails():
@@ -54,3 +59,13 @@ def test_text_coverage_must_match_feature_keys():
     validate_text_chains(texts, frame)
     with pytest.raises(ValueError, match="keys differ"):
         validate_text_chains(texts.iloc[:1], frame)
+
+
+def test_full_corpus_scores_require_exact_coverage_and_structure():
+    lexical = sample_lexical()
+    with pytest.raises(ValueError, match="cover every"):
+        document_metrics(sample_features(), lexical.iloc[:-1])
+    mismatched = lexical.copy()
+    mismatched.loc[mismatched.index[0], "pos_tv"] = .9
+    with pytest.raises(ValueError, match="structural metrics disagree"):
+        document_metrics(sample_features(), mismatched)

@@ -23,8 +23,10 @@ POS = (
 POS_COLS = tuple(f"pos_{tag}" for tag in POS)
 METRIC_COLS = (
     "pos_total_variation", "dependency_depth", "depth_signed_change",
-    "depth_absolute_change", *STYLE, "bleu", "rougeL_f1",
+    "depth_absolute_change", *STYLE, "bleu", "word_1gram_f1",
+    "word_2gram_f1", "rougeL_f1",
 )
+LEXICAL_COLS = ("bleu", "word_1gram_f1", "word_2gram_f1", "rougeL_f1")
 
 
 def validate_alignment(features: pd.DataFrame) -> dict:
@@ -83,7 +85,7 @@ def validate_text_chains(chains: pd.DataFrame, features: pd.DataFrame) -> None:
 
 
 def document_metrics(features: pd.DataFrame, lexical: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Join each stage to its own T0; attach existing lexical scores by exact key."""
+    """Join each stage to its own T0 and align full-corpus lexical scores."""
     validate_alignment(features)
     t0 = features.loc[features.stage.eq("t0"), [*IDS, *POS_COLS, "dependency_depth"]].rename(
         columns={name: f"t0_{name}" for name in [*POS_COLS, "dependency_depth"]}
@@ -101,24 +103,49 @@ def document_metrics(features: pd.DataFrame, lexical: pd.DataFrame) -> tuple[pd.
     details = details.drop(columns=[f"t0_{name}" for name in [*POS_COLS, "dependency_depth"]])
 
     lexical_keys = [*IDS, "stage"]
-    if "generation" not in lexical or not set(IDS).issubset(lexical) or not {"bleu", "rougeL_f1"}.issubset(lexical):
-        raise ValueError("Invalid Update 1 lexical score schema")
-    overlap = lexical.rename(columns={"generation": "stage", "paraphraser": "canonical_paraphraser"}).copy()
-    overlap["paraphraser"] = overlap.canonical_paraphraser.replace({"Pegasus": "Pegasus(full)"})
-    if overlap.duplicated(lexical_keys).any():
-        raise ValueError("Duplicate lexical-score identifiers")
-    lexical_keys_frame = overlap[lexical_keys].merge(details[lexical_keys], on=lexical_keys, how="left", indicator=True, validate="one_to_one")
-    if not lexical_keys_frame._merge.eq("both").all():
-        raise ValueError("Update 1 lexical scores are not fully aligned to Update 2 features")
-    details = details.merge(overlap[lexical_keys + ["bleu", "rougeL_f1"]], on=lexical_keys, how="left", validate="one_to_one")
+    required = set(lexical_keys) | set(LEXICAL_COLS) | {
+        "group_id", "source_group", "pos_tv", "dependency_depth_absdiff"
+    }
+    if not required.issubset(lexical.columns):
+        raise ValueError(f"Missing full-corpus score columns: {sorted(required - set(lexical.columns))}")
+    if lexical[lexical_keys].isna().any().any() or lexical.duplicated(lexical_keys).any():
+        raise ValueError("Missing or duplicate lexical-score identifiers")
+    if set(lexical.stage) != set(STAGES[1:]):
+        raise ValueError("Full-corpus scores must contain T1, T2 and T3 only")
+    for column in LEXICAL_COLS[:3]:
+        values = lexical[column].to_numpy(dtype=float)
+        if not np.isfinite(values).all() or (values < -1e-8).any() or (values > 1 + 1e-8).any():
+            raise ValueError(f"Invalid full-corpus {column} scores")
+    # The parquet has no T0 rows. Its T1–T3 keys must match the feature table
+    # exactly, with the same precomputed structural distances and group labels.
+    expected = details.loc[details.stage.ne("t0"), lexical_keys + [
+        "group_id", "source_group", "pos_total_variation", "depth_absolute_change"
+    ]]
+    checked = expected.merge(
+        lexical[lexical_keys + ["group_id", "source_group", "pos_tv", "dependency_depth_absdiff"]],
+        on=lexical_keys, how="outer", indicator=True, validate="one_to_one", suffixes=("", "_score"),
+    )
+    if not checked._merge.eq("both").all():
+        raise ValueError("Full-corpus lexical scores do not cover every T1–T3 feature row")
+    if not checked.group_id.eq(checked.group_id_score).all() or not checked.source_group.eq(checked.source_group_score).all():
+        raise ValueError("Score and feature document groups disagree")
+    if not np.allclose(checked.pos_total_variation, checked.pos_tv, atol=1e-6) or not np.allclose(
+        checked.depth_absolute_change, checked.dependency_depth_absdiff, atol=1e-6
+    ):
+        raise ValueError("Score and feature structural metrics disagree")
+    details = details.merge(lexical[lexical_keys + list(LEXICAL_COLS)], on=lexical_keys, how="left", validate="one_to_one")
+    # Exact self-overlap gives the T0 anchor for the full-corpus comparison.
+    for column in LEXICAL_COLS[:3]:
+        details.loc[details.stage.eq("t0"), column] = 1.0
     details = details[[*IDS, "group_id", "source_group", "stage", *METRIC_COLS, *POS_COLS]]
     details = details.sort_values([*IDS, "stage"], kind="stable").reset_index(drop=True)
     if not details.loc[details.stage.eq("t0"), ["pos_total_variation", "depth_absolute_change"]].eq(0).all().all():
         raise ValueError("Nonzero structural drift at T0")
     report = {
-        "lexical_stage_rows": int(details.bleu.notna().sum()),
-        "lexical_chains": int(details.loc[details.stage.eq("t0")].bleu.notna().sum()),
-        "lexical_scope": "Existing Update 1 complete Human-origin Yelp/XSum chains, four canonical paraphrasers",
+        "lexical_scored_stage_rows": int(len(lexical)),
+        "lexical_chains": int(len(lexical) // 3),
+        "lexical_scope": "Full corpus, seven datasets, all sources and seven paraphraser settings (T1–T3); T0 is self-overlap",
+        "rougeL_scored_stage_rows": int(lexical.rougeL_f1.notna().sum()),
     }
     return details, report
 
@@ -148,15 +175,15 @@ def plot_structural(summary: pd.DataFrame, output: Path) -> None:
 
 
 def plot_matched_comparison(details: pd.DataFrame, output: Path) -> pd.DataFrame:
-    """Same-document lexical and structural results, shown on separate scales."""
+    """All aligned chains, with lexical and structural results on separate scales."""
     matched = details.loc[details.bleu.notna()].copy()
     if matched.empty:
         raise ValueError("No documents with both lexical and structural measures")
-    summary = mean_by_dataset_then_model(matched, ["bleu", "rougeL_f1", "pos_total_variation", "depth_absolute_change"])
+    summary = mean_by_dataset_then_model(matched, ["bleu", "word_1gram_f1", "pos_total_variation", "depth_absolute_change"])
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
     panels = [
         ("bleu", "BLEU overlap with T0"),
-        ("rougeL_f1", "ROUGE-L F1 overlap with T0"),
+        ("word_1gram_f1", "Word unigram F1 overlap with T0"),
         ("pos_total_variation", "POS total variation from T0"),
         ("depth_absolute_change", "Absolute dependency-depth change"),
     ]
@@ -168,7 +195,7 @@ def plot_matched_comparison(details: pd.DataFrame, output: Path) -> pd.DataFrame
         ax.set_xlabel("Paraphrasing stage")
         ax.grid(alpha=.25)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="lower center", ncol=4, frameon=False)
-    fig.suptitle("Same-chain lexical and structural changes: Human Yelp/XSum only")
+    fig.suptitle("Full-corpus lexical and structural changes (seven dataset-balanced means)")
     fig.tight_layout(rect=[0, .09, 1, .95])
     fig.savefig(output, dpi=180)
     plt.close(fig)
@@ -194,7 +221,7 @@ def main(argv=None) -> None:
         report["text_chain_status"] = "verified complete T0–T3 texts"
     else:
         report["text_chain_status"] = "not available locally; stage alignment verified from features only"
-    lexical = pd.read_csv(root / "data/results/update1_style_decay_scores.csv", low_memory=False)
+    lexical = pd.read_parquet(input_dir / "update3_multimodal_scores.parquet")
     details, lexical_report = document_metrics(features, lexical)
     report.update(lexical_report)
 
