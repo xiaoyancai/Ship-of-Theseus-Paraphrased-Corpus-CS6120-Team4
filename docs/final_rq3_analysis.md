@@ -139,8 +139,8 @@ the multimodal audit:
 - the five style distances.
 
 The split, model and test groups are unchanged
-(`data/processed/update3_multimodal_scores.parquet`, rebuilt by
-`python -m src.multimodal_audit`).
+(`data/processed/update3_multimodal_scores.parquet`, from
+[Google Drive](https://drive.google.com/file/d/1quHoTBondsxEUSRRqofGa8FIp1DiuVRl/view?usp=sharing) or rebuilt by `python -m src.multimodal_audit`).
 
 | Features | T1 accuracy [95% CI] | T3 accuracy, trained on T3 |
 |---|---|---|

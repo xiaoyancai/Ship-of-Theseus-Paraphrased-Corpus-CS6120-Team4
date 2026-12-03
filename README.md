@@ -92,7 +92,7 @@ Outputs:
 - `data/results/update3/multimodal_*.csv` — summaries, fragility rankings, chance baselines, metadata.
 - `figures/update3/fragility_ranking.png` and `skeleton_vs_skin.png`.
 - `data/dashboard/sample.parquet` and `schema.json` — the input for the Streamlit app.
-- `data/processed/update3_multimodal_scores.parquet` — per-chain scores. This file is gitignored and shared via Drive.
+- `data/processed/update3_multimodal_scores.parquet` — per-chain scores. This file is gitignored; [download it from Google Drive](https://drive.google.com/file/d/1quHoTBondsxEUSRRqofGa8FIp1DiuVRl/view?usp=sharing) (41 MB) into `data/processed/`, or rebuild it with the full run above.
 
 ## Outputs
 
@@ -185,7 +185,7 @@ split as `src.paraphraser_fingerprint`:
 - train/test transfer across T1–T3;
 - leave-one-dataset-out tests at T1.
 
-If `data/processed/update3_multimodal_scores.parquet` exists, it also tests the
-T0-relative change features from the multimodal audit. Outputs go to
+If `data/processed/update3_multimodal_scores.parquet` exists ([Google Drive](https://drive.google.com/file/d/1quHoTBondsxEUSRRqofGa8FIp1DiuVRl/view?usp=sharing)),
+it also tests the T0-relative change features from the multimodal audit. Outputs go to
 `data/results/final/rq3_*.csv`, `figures/final/rq3_permutation_importance.png`
 and `figures/final/rq3_stage_persistence.png`.
