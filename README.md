@@ -68,8 +68,15 @@ Alternatively, run the RQ2–RQ3 modules from the repository root:
 ```bash
 python -m src.authorship_attribution
 python -m src.identity_trajectory
+python -m src.rq2_sensitivity
 python -m src.paraphraser_fingerprint
 ```
+
+The RQ2 sensitivity run compares source attribution with and without
+`Dipper(high)` and writes `rq2_sensitivity_metrics.csv`,
+`rq2_sensitivity_summary.json`, and `rq2_error_analysis.csv` under
+`data/results/update2/`. The written interpretation is in
+`data/results/update2/rq2_error_analysis.md`.
 
 ## Update 3 — RQ1 Multi-Modal Similarity Audit
 

@@ -3,6 +3,7 @@ import pandas as pd
 
 from src.identity_trajectory import (
     aggregate_group_stage,
+    build_tsne,
     make_group_split,
     summarize_separation,
 )
@@ -57,3 +58,9 @@ def test_separation_reports_stagewise_centroid_distance():
 
     assert list(summary["stage"]) == ["t0", "t1", "t2", "t3"]
     assert np.isfinite(summary["centroid_distance"]).all()
+
+
+def test_build_tsne_uses_the_installed_iteration_parameter():
+    model = build_tsne(random_state=7, perplexity=2)
+
+    assert model.get_params()["n_iter"] == 1000 or model.get_params()["max_iter"] == 1000

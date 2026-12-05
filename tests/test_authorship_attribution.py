@@ -8,6 +8,7 @@ from src.authorship_attribution import (
     metrics_from_counts,
     unique_t0_origins,
 )
+from src.rq2_sensitivity import filter_paraphrasers
 
 
 def synthetic_frame() -> pd.DataFrame:
@@ -72,3 +73,11 @@ def test_identity_loss_does_not_overclaim_when_ci_is_above_chance():
     result = identify_identity_loss(metrics)
     assert result["largest_drop_stage"] == "T1"
     assert result["undetectable_stage"] is None
+
+
+def test_filter_paraphrasers_removes_only_requested_variant():
+    frame = synthetic_frame()
+    filtered = filter_paraphrasers(frame, {"B"})
+
+    assert set(filtered["paraphraser"]) == {"A"}
+    assert len(filtered) * 2 == len(frame)

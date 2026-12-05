@@ -1,0 +1,33 @@
+{
+  "model": "class-balanced RBF-SVM (C=1.0)",
+  "training_stage": "T0 only",
+  "split_unit": "group_id",
+  "random_state": 42,
+  "bootstrap_samples": 2000,
+  "conditions": [
+    {
+      "condition": "with_dipper_high",
+      "excluded_paraphrasers": [],
+      "n_rows": 530636,
+      "n_groups": 3020,
+      "train_groups": 2416,
+      "test_groups": 604,
+      "largest_drop_stage": "T1",
+      "largest_adjacent_macro_f1_drop": 0.13976293095432424,
+      "undetectable_stage": null
+    },
+    {
+      "condition": "without_dipper_high",
+      "excluded_paraphrasers": [
+        "Dipper(high)"
+      ],
+      "n_rows": 453308,
+      "n_groups": 3020,
+      "train_groups": 2416,
+      "test_groups": 604,
+      "largest_drop_stage": "T1",
+      "largest_adjacent_macro_f1_drop": 0.11223178762587516,
+      "undetectable_stage": null
+    }
+  ]
+}

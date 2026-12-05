@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 from pathlib import Path
 
@@ -138,18 +139,30 @@ def fit_tsne_projection(
     )
     feature_values = values[list(feature_columns)]
     scaled = scaler.transform(imputer.transform(feature_values))
-    model = TSNE(
-        n_components=2,
-        perplexity=perplexity,
-        init="pca",
-        learning_rate="auto",
-        max_iter=1000,
+    model = build_tsne(
         random_state=random_state,
+        perplexity=perplexity,
     )
     coordinates = model.fit_transform(scaled)
     result = values[IDENTITY_COLUMNS].copy()
     result["tsne1"], result["tsne2"] = coordinates.T
     return result
+
+
+def build_tsne(
+    random_state: int = 42,
+    perplexity: float = 30.0,
+) -> TSNE:
+    parameters = {
+        "n_components": 2,
+        "perplexity": perplexity,
+        "init": "pca",
+        "learning_rate": "auto",
+        "random_state": random_state,
+    }
+    iteration_name = "max_iter" if "max_iter" in inspect.signature(TSNE).parameters else "n_iter"
+    parameters[iteration_name] = 1000
+    return TSNE(**parameters)
 
 
 def summarize_separation(
