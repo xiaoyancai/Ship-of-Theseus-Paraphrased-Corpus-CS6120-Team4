@@ -63,4 +63,5 @@ def test_separation_reports_stagewise_centroid_distance():
 def test_build_tsne_uses_the_installed_iteration_parameter():
     model = build_tsne(random_state=7, perplexity=2)
 
-    assert model.get_params()["n_iter"] == 1000 or model.get_params()["max_iter"] == 1000
+    params = model.get_params()
+    assert params.get("max_iter", params.get("n_iter")) == 1000

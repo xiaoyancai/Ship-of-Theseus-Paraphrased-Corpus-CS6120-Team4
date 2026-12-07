@@ -2,6 +2,23 @@
 
 This repository studies how repeated paraphrasing changes writing style, semantic content, and source-identifying features from the original text (T0) to three successive rewrites (T1–T3). It includes the initial baselines from Project Update 1 and the expanded RQ1–RQ3 experiments for Project Update 2.
 
+## Interactive dashboard
+
+Run from the repository root with Python 3.12:
+
+```bash
+python -m pip install "streamlit>=1.50,<2" "pandas>=1.5,<3" "numpy>=1.23,<2" "pyarrow>=14,<22"
+python -m streamlit run streamlit_app.py
+```
+
+The app uses tracked Parquet, CSV and figure files and runs without model downloads
+or large processed pickles. Select a dataset, paraphraser and document to compare
+T0 with T3, inspect sentence entailment and follow drift across all four stages.
+Curated examples, the pooled RQ1–RQ3 results and the team synthesis are available
+in the app. The Identity trajectory tab includes downloadable PCA, t-SNE and
+centroid-distance CSVs from `data/results/update2/`.
+
+
 ## Team Members
 
 - Chuwei Cai

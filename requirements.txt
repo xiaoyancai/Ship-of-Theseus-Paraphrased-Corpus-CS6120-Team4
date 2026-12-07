@@ -17,4 +17,4 @@ click>=8,<9
 sentence-transformers>=3,<6
 # pyarrow 22+ requires NumPy 2; this project pins numpy<2
 pyarrow>=14,<22
-streamlit>=1.30,<2
+streamlit>=1.50,<2
