@@ -17,6 +17,23 @@ FAMILY_LABELS = {
     "meaning": "Meaning (SBERT)",
     "meaning (NLI, sample)": "Meaning (NLI)",
 }
+METRIC_FAMILIES = {
+    "skin": "Vocabulary",
+    "skeleton": "Syntactic structure",
+    "style": "Stylometry",
+    "meaning": "Meaning",
+}
+NLI_LABELS = {
+    "nli_preserved": "Passes bidirectional entailment",
+    "nli_fwd": "Rewrite sentences supported by T0",
+    "nli_bwd": "T0 sentences covered by the rewrite",
+    "nli_contra_fwd": "Rewrite sentences contradicted by T0",
+    "sbert_cosine": "SBERT cosine",
+    "bertscore_f1": "BERTScore F1",
+}
+SETTINGS_NOTE = ("Dipper is the standard setting and Dipper(low) and Dipper(high) are its low and "
+                 "high settings; Pegasus has slight and full settings. The four canonical "
+                 "paraphrasers are ChatGPT, PaLM, Dipper and Pegasus(full).")
 EXAMPLE_LABELS = {
     "meaning_kept_words_replaced": "Meaning retained despite lexical change",
     "meaning_drift": "Meaning drift",
@@ -94,15 +111,18 @@ def explore():
         if columns:
             drift[label] = chain[columns].mean(axis=1)
     drift["Meaning (NLI)"] = (1 - chain["nli_f1"].fillna({"T0": 1.0})) / (1 - chance)
-    st.line_chart(drift, y_label="Normalized departure", height=340)
+    st.line_chart(drift, y_label="Normalized departure", height=340,
+                  alt="How far this document's layers move from the original at each rewrite")
     st.caption("0 = original; 1 = typical departure between unrelated texts in the same dataset "
                "(NLI uses the pooled unrelated-pair baseline). Individual chains can exceed 1.")
 
 
-def evidence():
+def rq1_layers():
     st.subheader("RQ1 · Vocabulary, structure, style and meaning")
     family = load_result("final/family_decay_canonical.csv").set_index("family")
-    st.line_chart(family.rename(index=FAMILY_LABELS)[STAGES].T, y_label="Normalized departure")
+    st.line_chart(family.rename(index=FAMILY_LABELS)[STAGES].T, y_label="Normalized departure",
+                  alt="Vocabulary departs most from the original and meaning least; "
+                      "most of the change happens at the first rewrite")
     meaning = load_result("final/meaning_summary.csv")
     canonical = meaning.query("scope == 'canonical' and stage == 'T3' and metric == 'nli_preserved'").iloc[0]
     unrelated = meaning.query("scope == 'random' and metric == 'nli_preserved'").iloc[0]
@@ -112,29 +132,147 @@ def evidence():
                f"(95% CI {canonical['ci_low']:.0%}–{canonical['ci_high']:.0%}, "
                f"n = {canonical['n']}), versus {unrelated['mean']:.0%} of unrelated pairs.")
 
+    st.subheader("Detailed metrics")
+    ranking = load_result("update3/multimodal_fragility_ranking.csv")
+    departure = ["norm_departure_t1", "norm_departure_t2", "norm_departure_t3"]
+    choice = st.segmented_control("Metric family", list(METRIC_FAMILIES), default="skin",
+                                  required=True, format_func=METRIC_FAMILIES.get, key="rq1_family")
+    chosen = ranking.loc[ranking["family"].eq(choice)].sort_values("norm_departure_t3", ascending=False)
+    curves = chosen.set_index("label")[departure].set_axis(STAGES[1:], axis=1).assign(T0=0.0)[STAGES].T
+    st.line_chart(curves, y_label="Normalized departure",
+                  alt=f"{METRIC_FAMILIES[choice]} metrics across rewrites; "
+                      f"{chosen.iloc[0]['label']} departs most by T3")
+
+    kinds = json.loads((DASHBOARD / "schema.json").read_text())["metric_columns"]
+    table = ranking.assign(
+        family_order=ranking["family"].map(list(METRIC_FAMILIES).index),
+        Family=ranking["family"].map(METRIC_FAMILIES),
+        Type=ranking["metric"].map(lambda name: kinds[name]["kind"].capitalize()),
+        ci_t3=[f"{low:.3f}–{high:.3f}" for low, high in
+               zip(ranking["norm_departure_t3_ci_low"], ranking["norm_departure_t3_ci_high"])],
+    ).sort_values(["family_order", "norm_departure_t3"], ascending=[True, False])
+    columns = {"Family": "Family", "label": "Metric", "Type": "Type",
+               "norm_departure_t1": "T1", "norm_departure_t2": "T2", "norm_departure_t3": "T3",
+               "ci_t3": "T3 95% CI", "front_load_share": "Reached by T1",
+               "raw_t1": "Raw T1", "raw_t3": "Raw T3", "n_pairs_per_stage": "Pairs per stage"}
+    st.dataframe(
+        table[list(columns)].rename(columns=columns), hide_index=True,
+        column_config={
+            **{stage: st.column_config.NumberColumn(stage, format="%.2f",
+                                                    help=f"Normalized departure at {stage}")
+               for stage in STAGES[1:]},
+            "Reached by T1": st.column_config.NumberColumn(
+                format="percent", help="Share of the T3 departure already reached at T1"),
+            "Raw T1": st.column_config.NumberColumn(format="%.3f"),
+            "Raw T3": st.column_config.NumberColumn(format="%.3f"),
+            "Pairs per stage": st.column_config.NumberColumn(format="localized"),
+        },
+        alt="Normalized departure of all 18 metrics at T1 to T3 for the canonical paraphrasers",
+    )
+    st.caption("Normalized departure: 0 = identical to T0; 1 = as different as an unrelated text "
+               "from the same domain. Raw scores are similarities (1 = identical to T0) or "
+               "distances (0 = identical to T0), depending on the metric type. ROUGE-L and "
+               "BERTScore are computed on the dashboard sample only.")
+
+    with st.expander("Meaning audit details (NLI sample)"):
+        audit = meaning.loc[meaning["scope"].eq("canonical") & meaning["metric"].isin(list(NLI_LABELS))]
+        audit_table = (audit.pivot(index="metric", columns="stage", values="mean")
+                       .reindex(list(NLI_LABELS))
+                       .join(audit.query("stage == 'T3'").set_index("metric")
+                             .apply(lambda row: f"{row['ci_low']:.2f}–{row['ci_high']:.2f}", axis=1)
+                             .rename("T3 95% CI"))
+                       .rename(index=NLI_LABELS).rename_axis("Measure").reset_index())
+        st.dataframe(audit_table, hide_index=True,
+                     column_config={stage: st.column_config.NumberColumn(format="%.2f")
+                                    for stage in STAGES[1:]},
+                     alt="Entailment and similarity scores of the NLI audit sample at T1 to T3")
+        st.caption(f"Canonical settings only, n = {canonical['n']} chains per stage "
+                   "(42 per paraphraser). Values are shares of sentences or of chains, "
+                   "except the SBERT and BERTScore similarities.")
+
+
+def rq2_attribution():
     st.subheader("RQ2 · Human versus LLM source attribution")
     sensitivity = load_result("update2/rq2_sensitivity_metrics.csv")
     conditions = {"with_dipper_high": "All variants", "without_dipper_high": "Excluding Dipper(high)"}
     source_accuracy = sensitivity.pivot(index="stage", columns="condition", values="balanced_accuracy")
     st.line_chart(source_accuracy.reindex(STAGES).rename(columns=conditions)
-                  .assign(Chance=0.5), y_label="Balanced accuracy")
+                  .assign(Chance=0.5), y_label="Balanced accuracy",
+                  alt="Source attribution accuracy falls most at the first rewrite "
+                      "but stays above chance at T3")
     with st.expander("Stage scores and 95% confidence intervals"):
         st.dataframe(sensitivity[["condition", "stage", "balanced_accuracy",
                                   "balanced_accuracy_ci_low", "balanced_accuracy_ci_high"]]
-                     .replace({"condition": conditions}), hide_index=True)
+                     .replace({"condition": conditions}), hide_index=True,
+                     alt="Balanced accuracy by stage with 95% confidence intervals")
     st.caption("The classifier trains on T0 with group-level splits. The largest drop is at T1 "
                "in both conditions. The pooled T3 confidence intervals remain above chance.")
 
+    st.subheader("By paraphraser setting")
+    subgroups = load_result("update2/rq2_subgroup_metrics.csv")
+    by_setting = subgroups.loc[subgroups["dimension"].eq("paraphraser")
+                               & subgroups["stage"].isin(STAGES[1:])]
+    settings = by_setting.pivot(index="stage", columns="value", values="balanced_accuracy")
+    settings = settings.reindex(STAGES[1:])[settings.loc["T3"].sort_values(ascending=False).index]
+    best, worst = settings.columns[0], settings.columns[-1]
+    st.line_chart(settings.assign(Chance=0.5), y_label="Balanced accuracy",
+                  alt=f"Attribution holds best on {best} rewrites and falls to near chance "
+                      f"on {worst}")
+    st.caption(f"The same T0-trained classifier, scored separately on each setting's rewrites. "
+               f"At T3, balanced accuracy ranges from {settings.at['T3', worst]:.0%} for {worst} "
+               f"to {settings.at['T3', best]:.0%} for {best}. Lighter rewrites leave more of the "
+               f"source signal. {SETTINGS_NOTE}")
+    with st.expander("Per-setting scores"):
+        setting_table = (by_setting.assign(order=by_setting["value"].map(list(settings.columns).index))
+                         .sort_values(["order", "stage"])
+                         [["value", "stage", "n", "balanced_accuracy", "recall_human", "recall_llm"]]
+                         .rename(columns={"value": "Setting", "stage": "Stage", "n": "Texts",
+                                          "balanced_accuracy": "Balanced accuracy",
+                                          "recall_human": "Human recall", "recall_llm": "LLM recall"}))
+        st.dataframe(setting_table, hide_index=True,
+                     column_config={name: st.column_config.NumberColumn(format="%.3f")
+                                    for name in ["Balanced accuracy", "Human recall", "LLM recall"]},
+                     alt="Balanced accuracy and class recall for each paraphraser setting at T1 to T3")
+
+
+def rq3_fingerprints():
     st.subheader("RQ3 · Paraphraser fingerprints")
     transfer = load_result("final/rq3_stage_transfer.csv")
     same_stage = transfer.loc[transfer["train_stage"].eq(transfer["test_stage"])]
     st.line_chart(same_stage.pivot(index="test_stage", columns="features", values="accuracy")
-                  .reindex(STAGES[1:]), y_label="Accuracy")
+                  .reindex(STAGES[1:]), y_label="Accuracy",
+                  alt="Paraphraser identification gets easier with each rewrite, "
+                      "and T0-relative features help most")
     st.caption("Four-way, same-stage classification. The T0-relative condition assumes access "
                "to the original text. The majority baseline is about 26%.")
     with st.expander("Same-stage scores and 95% confidence intervals"):
         st.dataframe(same_stage[["features", "test_stage", "accuracy",
-                                 "accuracy_ci_low", "accuracy_ci_high"]], hide_index=True)
+                                 "accuracy_ci_low", "accuracy_ci_high"]], hide_index=True,
+                     alt="Same-stage accuracy with 95% confidence intervals")
+
+    st.subheader("Per-class recall at T1")
+    feature_sets = {"recall_23_linguistic": "23 linguistic features",
+                    "recall_with_t0_relative": "+ 16 T0-relative features"}
+    recall = (load_result("final/rq3_relative_class_recall.csv")
+              .set_index("label")[list(feature_sets)].rename(columns=feature_sets))
+    hardest = recall.iloc[:, 0].idxmin()
+    st.bar_chart(recall, stack=False, x_label="Paraphraser", y_label="Recall",
+                 alt=f"{hardest} is the hardest paraphraser to recognize from linguistic "
+                     f"features alone; T0-relative features raise recall for every class")
+    support = (load_result("final/rq3_recall_by_subgroup.csv")
+               .query("dimension == 'dataset'").groupby("label")["n"].sum())
+    pairs = load_result("final/rq3_class_separability.csv").set_index("pair")
+    confused = pairs.at["ChatGPT vs PaLM", "share_PaLM_predicted_ChatGPT"]
+    st.caption(f"Random forest on T1 rewrites ({support.sum():,} test texts). With linguistic "
+               f"features alone, {hardest} is recognized in only "
+               f"{recall.at[hardest, feature_sets['recall_23_linguistic']]:.0%} of cases; "
+               f"{confused:.0%} of PaLM rewrites are labeled ChatGPT.")
+    with st.expander("Per-class scores"):
+        st.dataframe(recall.join(support.rename("Test texts")).rename_axis("Paraphraser")
+                     .reset_index(), hide_index=True,
+                     column_config={name: st.column_config.NumberColumn(format="%.3f")
+                                    for name in feature_sets.values()},
+                     alt="Recall for each paraphraser at T1 with and without T0-relative features")
 
 
 def identity_trajectory():
@@ -165,12 +303,17 @@ def identity_trajectory():
 def main():
     st.set_page_config(page_title="Ship of Theseus · Authorial Identity", layout="wide")
     st.title("Tracing authorial identity through iterative paraphrasing")
-    explore_tab, results_tab, identity_tab, conclusion_tab = st.tabs(
-        ["Compare documents", "Experiment results", "Identity trajectory", "Conclusion"])
+    explore_tab, rq1_tab, rq2_tab, rq3_tab, identity_tab, conclusion_tab = st.tabs(
+        ["Compare documents", "RQ1 · Layer drift", "RQ2 · Source attribution",
+         "RQ3 · Paraphraser fingerprints", "Identity trajectory", "Conclusion"])
     with explore_tab:
         explore()
-    with results_tab:
-        evidence()
+    with rq1_tab:
+        rq1_layers()
+    with rq2_tab:
+        rq2_attribution()
+    with rq3_tab:
+        rq3_fingerprints()
     with identity_tab:
         identity_trajectory()
     with conclusion_tab:
