@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -85,7 +86,10 @@ def load_nli(model_name: str, device: str, batch_size: int):
 
     kwargs = {"dtype": torch.bfloat16} if device == "cuda" else {}
     model = CrossEncoder(model_name, device=device, model_kwargs=kwargs)
-    index = {v.lower(): k for k, v in model.model.config.id2label.items()}
+    id2label = model.model.config.id2label if model.model is not None else None
+    if not id2label:
+        raise ValueError(f"{model_name} does not define its NLI labels (config.id2label)")
+    index = {v.lower(): k for k, v in id2label.items()}
     order = [index["contradiction"], index["entailment"], index["neutral"]]
 
     def predict(pairs):
@@ -138,12 +142,17 @@ def score_pairs(pairs: pd.DataFrame, predict, sizes: tuple[int, ...] = (1, 3)) -
     return out
 
 
+def by_value_and_stage(frame: pd.DataFrame, column: str) -> list[tuple[str, str, pd.DataFrame]]:
+    """(value, stage, rows) for each group; a two-column groupby key is a (value, stage) pair."""
+    return [(*cast("tuple[str, str]", key), group) for key, group in frame.groupby([column, "stage"])]
+
+
 def summarize(scored: pd.DataFrame, random: pd.DataFrame, samples: int = 1000, seed: int = 42) -> pd.DataFrame:
     parts = [("all", "all", s, g) for s, g in scored.groupby("stage")]
     parts += [("canonical", "4 canonical", s, g)
               for s, g in scored[scored["paraphraser"].isin(CANONICAL)].groupby("stage")]
-    parts += [("paraphraser", v, s, g) for (v, s), g in scored.groupby(["paraphraser", "stage"])]
-    parts += [("source_group", v, s, g) for (v, s), g in scored.groupby(["source_group", "stage"])]
+    parts += [("paraphraser", v, s, g) for v, s, g in by_value_and_stage(scored, "paraphraser")]
+    parts += [("source_group", v, s, g) for v, s, g in by_value_and_stage(scored, "source_group")]
     parts += [("random", "unrelated T0 pairs", "random", random)]
     rows = []
     for number, (scope, value, stage, part) in enumerate(parts):
@@ -240,28 +249,32 @@ def plot_meaning(corpus: pd.DataFrame, summary: pd.DataFrame, output: Path) -> N
     fig.legend(handles, labels, loc="lower center", ncol=7, frameon=False, fontsize=9)
     fig.suptitle("RQ1: Is the meaning still there? Semantic similarity to T0 across rewrites",
                  x=0.01, ha="left", color=INK, fontsize=12)
-    fig.tight_layout(rect=[0, 0.07, 1, 0.95])
+    fig.tight_layout(rect=(0, 0.07, 1, 0.95))
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200, facecolor="white")
     plt.close(fig)
 
 
-def nli_departure(summary: pd.DataFrame) -> pd.Series:
-    """Canonical-scope NLI F1 on the same chance-normalized scale: (1 - F1) / (1 - chance F1)."""
+SCOPE_NAMES = {"canonical": "4 canonical paraphrasers", "all": "all 7 paraphraser settings"}
+
+
+def nli_departure(summary: pd.DataFrame, scope: str = "canonical") -> pd.Series:
+    """NLI F1 for a pooled scope (canonical or all) on the chance-normalized scale: (1 - F1) / (1 - chance F1)."""
     f1 = summary[summary["metric"].eq("nli_f1")]
     chance = float(f1.loc[f1["scope"].eq("random"), "mean"].iloc[0])
-    stage = f1[f1["scope"].eq("canonical")].set_index("stage")["mean"]
+    stage = f1[f1["scope"].eq(scope)].set_index("stage")["mean"]
     return pd.Series({"T0": 0.0, **{s: (1 - stage[s]) / (1 - chance) for s in ["T1", "T2", "T3"]}})
 
 
-def plot_family_decay(corpus: pd.DataFrame, output: Path, nli: pd.Series | None = None) -> pd.DataFrame:
-    """Chance-normalized departure per family (4 canonical paraphrasers, full-corpus metrics only)."""
+def plot_family_decay(corpus: pd.DataFrame, output: Path, nli: pd.Series | None = None,
+                      scope: str = "canonical") -> pd.DataFrame:
+    """Chance-normalized departure per family for a pooled scope (canonical or all), full-corpus metrics only."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    data = corpus[corpus["scope"].eq("canonical") & corpus["stage"].isin(["T1", "T2", "T3"])
+    data = corpus[corpus["scope"].eq(scope) & corpus["stage"].isin(["T1", "T2", "T3"])
                   & ~corpus["metric"].isin(SAMPLE_ONLY)]
     wide = data.pivot(index="metric", columns="stage", values="normalized_departure")[["T1", "T2", "T3"]]
     wide.insert(0, "T0", 0.0)
@@ -273,27 +286,33 @@ def plot_family_decay(corpus: pd.DataFrame, output: Path, nli: pd.Series | None 
     for metric, row in wide.iterrows():
         ax.plot(range(4), row[["T0", "T1", "T2", "T3"]].to_numpy(float), color=FAMILY_COLORS[row.family],
                 linewidth=1, alpha=0.35)
+    end_labels = []
     for family, row in family_mean.iterrows():
         n = int((wide["family"] == family).sum())
         ax.plot(range(4), row.to_numpy(float), color=FAMILY_COLORS[family], linewidth=2.6,
                 marker=FAMILY_MARKERS[family], markersize=8,
                 label=names[family] + (f" (mean of {n} metrics)" if n > 1 else ""))
-        ax.text(3.08, row["T3"], f"{row['T3']:.2f}", va="center", fontsize=9, color=INK)
+        end_labels.append(float(row["T3"]))
     if nli is not None:
         ax.plot(range(4), nli.to_numpy(float), color=FAMILY_COLORS["meaning"], linewidth=2.2, linestyle="--",
                 marker="D", markerfacecolor="white", markersize=7, label="Meaning: NLI entailment (dashboard sample)")
-        ax.text(3.08, nli["T3"], f"{nli['T3']:.2f}", va="center", fontsize=9, color=INK)
+        end_labels.append(float(nli["T3"]))
+    placed = []  # keep T3 value labels at least 0.03 apart so near-ties stay readable
+    for value in sorted(end_labels):
+        placed.append(max(value, placed[-1] + 0.03) if placed else value)
+    for value, y in zip(sorted(end_labels), placed):
+        ax.text(3.08, y, f"{value:.2f}", va="center", fontsize=9, color=INK)
     ax.axhline(1.0, color=INK_SECONDARY, linestyle=":", linewidth=1)
     ax.text(3.0, 1.015, "unrelated same-domain text", fontsize=8, color=INK_SECONDARY, va="bottom", ha="right")
     ax.set_xticks(range(4), ["T0", "T1", "T2", "T3"])
     ax.set_xlim(-0.1, 3.35)
     ax.set_ylim(0, 1.1)
     ax.set_ylabel("Departure from T0 (0 = identical, 1 = unrelated)")
-    ax.set_title("Style and surface decay vs. meaning decay\n(4 canonical paraphrasers, all 7 datasets; thin lines = single metrics)",
+    ax.set_title(f"Style and surface decay vs. meaning decay\n({SCOPE_NAMES[scope]}, all 7 datasets; thin lines = single metrics)",
                  loc="left", color=INK, fontsize=11)
     _style(ax)
     fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False, fontsize=9)
-    fig.tight_layout(rect=[0, 0.12, 1, 1])
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200, facecolor="white")
     plt.close(fig)

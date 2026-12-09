@@ -23,7 +23,7 @@ original writer, while the style increasingly belongs to the paraphraser.
 |---|---|---|
 | RQ1 | Which linguistic "planks" are replaced first, and does the meaning survive to T3? | Compare every rewrite with its own T0 on vocabulary, structure, style and meaning; check meaning with sentence-level entailment |
 | RQ2 | At which rewrite does the original source (Human or LLM) become undetectable? | Train a classifier on T0 only, test it on T0–T3, and track the human–LLM gap in style space (the Identity Trajectory) |
-| RQ3 | Do ChatGPT, PaLM, Dipper and Pegasus leave distinguishable fingerprints? | Four-way paraphraser classification at T1, T2 and T3 |
+| RQ3 | Do the paraphrasers leave distinguishable fingerprints? | Seven-way classification of the paraphraser setting at T1, T2 and T3 |
 
 ## Data
 
@@ -34,8 +34,9 @@ We use the [Ship of Theseus Paraphrased Corpus](https://github.com/tripto03/Ship
 - **Original (T0) source:** Human, or one of six LLM families (OpenAI, PaLM,
   LLaMA, BigScience, Tsinghua, Eleuther-AI).
 - **4 paraphraser families in 7 settings:** ChatGPT, PaLM, Dipper (standard,
-  low, high) and Pegasus (slight, full). The four *canonical* paraphrasers are
-  ChatGPT, PaLM, standard Dipper and Pegasus(full).
+  low, high) and Pegasus (slight, full). All results use the seven settings;
+  the four *canonical* paraphrasers (ChatGPT, PaLM, standard Dipper and
+  Pegasus(full)) serve as a robustness check.
 - **132,659 complete T0–T3 chains** (530,636 texts) after aligning versions and
   keeping only complete chains; 74,643 of them use the canonical paraphrasers.
 
@@ -46,25 +47,29 @@ average word length).
 
 Dipper(high) often replaces the content instead of paraphrasing it: 16–88% of
 its T1 rewrites (depending on the domain) share fewer than 10% of their words
-with T0, against at most 3% for every other setting. We report it separately.
+with T0, against at most 3% for every other setting. It stays in the pooled
+results, and we also report it separately.
 
 ## Results
 
-### RQ1: vocabulary goes first, meaning last
+### RQ1: vocabulary and style go first, meaning last
 
-![Departure from T0 by measure family across T0–T3](figures/final/style_vs_meaning_decay.png)
+![Departure from T0 by measure family across T0–T3, all seven settings](figures/final_all7/style_vs_meaning_decay.png)
 
 Each rewrite is compared with its own T0 on a common scale: 0 means identical
 to T0 and 1 means as different as an unrelated text from the same domain.
+Results pool all 132,659 chains from the seven settings.
 
-- **The first rewrite does most of the change:** 69–89% of the T3 departure is
+- **The first rewrite does most of the change:** 65–84% of the T3 departure is
   already there at T1.
-- **Vocabulary changes most.** At T3, vocabulary has moved 0.71 of the way to an
-  unrelated text, style 0.67 and grammatical structure 0.61. Word n-grams change
-  more than POS n-grams of the same order.
-- **Meaning changes least:** 0.20 by SBERT. In a sentence-level entailment
-  check (DeBERTa NLI, both directions), 70% of 168 canonical T3 rewrites keep
-  the meaning, against 3% of unrelated pairs.
+- **Vocabulary and style change most.** At T3, style has moved 0.68 of the way
+  to an unrelated text, vocabulary 0.67 and grammatical structure 0.63. Word
+  n-grams change more than POS n-grams of the same order. For the four canonical
+  paraphrasers alone, vocabulary leads clearly (0.71, style 0.67, structure 0.61).
+- **Meaning changes least:** 0.30 by SBERT (0.20 for the canonical four;
+  Dipper(high) raises the pooled value). In a sentence-level entailment check
+  (DeBERTa NLI, both directions), 70% of 294 T3 rewrites keep the meaning,
+  against 3% of unrelated pairs: from 98% for Dipper(low) to 17% for Dipper(high).
 - **Embedding similarity can hide meaning loss.** Pegasus drops content, and
   standard Dipper contradicts 24% of its T3 sentences, while SBERT similarity
   stays high.
@@ -92,18 +97,22 @@ the dashboard), so this is a difference between group averages.
 
 ### RQ3: paraphraser fingerprints get stronger
 
-![Four-way paraphraser accuracy for every train/test stage](figures/final/rq3_stage_persistence.png)
+![Seven-way paraphraser accuracy for every train/test stage](figures/final_all7/rq3_stage_persistence.png)
 
-A random forest that sees only the rewrite's 23 features identifies the
-paraphraser for 64.0% of T1 texts, 68.9% at T2 and 72.3% at T3. The majority
-baseline is 25.9%.
+A random forest that sees only the rewrite's 23 features identifies which of
+the seven settings produced 48.5% of T1 texts, 52.9% at T2 and 55.6% at T3. The
+majority baseline is 14.6%. With the four canonical paraphrasers as classes,
+accuracy rises from 64.0% to 72.3% (baseline 25.9%).
 
-- **PaLM is the hardest to identify.** It is often labeled ChatGPT or Dipper,
-  because it changes the grammar least and keeps the most wording.
+- **Light rewriters are the hardest to identify.** Dipper(low), Pegasus(slight)
+  and PaLM (recall 22–29%) keep the most wording, so their rewrites still look
+  like the original. Settings of one paraphraser are often confused with each
+  other; counting the right paraphraser at another setting as correct gives 63%.
 - **Style features matter most:** average word length, mean sentence length and
   punctuation rank highest.
 - **With access to the original,** adding 16 T0-relative change features raises
-  T1 accuracy to 85.4%.
+  T1 accuracy to 82.1%, and the light settings become easy to spot
+  (Pegasus(slight) recall 25% to 93%).
 
 ### What it means
 
@@ -114,7 +123,7 @@ last paraphraser becomes the author of its style. Stylometric attribution on
 rewritten text tends to find the most recent rewriter, not the originator.
 
 **Limitations.** The results come from one English corpus with four paraphraser
-families. "Author" means the Human or LLM source category, not an individual
+families in seven settings. "Author" means the Human or LLM source category, not an individual
 writer. The meaning check covers 294 chains and relies on one NLI model. See
 the paper for the full discussion.
 
@@ -133,10 +142,17 @@ downloads or large data files.
 - **Compare documents:** pick a dataset, a paraphraser and one of 294 chains (or
   one of 26 curated examples) to see T0 next to T3, sentence-level entailment
   results, and a style-drift chart across T0–T3.
-- **Experiment results:** the pooled RQ1–RQ3 results.
-- **Identity trajectory:** how much of the human–LLM style gap is left at each
-  stage, with the t-SNE view of individual texts and the data behind both.
+- **RQ1 · Layer drift:** departure of vocabulary, structure, style and meaning,
+  every metric in detail, and entailment at T3 by paraphraser setting.
+- **RQ2 · Source attribution:** source-classifier accuracy by stage and by
+  setting, then the identity trajectory (how much of the human–LLM style gap is
+  left at each stage, the t-SNE view of individual texts and the data behind both).
+- **RQ3 · Paraphraser fingerprints:** paraphraser-identification accuracy by stage.
 - **Conclusion:** our takeaways.
+
+The RQ1 and RQ3 tabs show all seven paraphraser settings, as in the paper
+(results in `data/results/final_all7/`). The four-paraphraser robustness check
+is kept only in the results folders (see `--classes canonical` below).
 
 ### Identity Trajectory data
 
@@ -191,19 +207,28 @@ Run from the repository root, in this order. "Chains" and "features" are the two
 | Step | Command | Needs | Main outputs |
 |---|---|---|---|
 | RQ1 similarity audit | `python -m src.multimodal_audit` | chains, features | `data/results/update3/multimodal_*.csv`, `figures/update3/`, dashboard data in `data/dashboard/`, scores |
-| RQ1 meaning audit | `python -m src.meaning_audit` | tracked dashboard data only | `data/results/final/meaning_*.csv`, `figures/final/style_vs_meaning_decay.png`, `meaning_vs_iteration.png` |
+| RQ1 meaning audit | `python -m src.meaning_audit` | tracked dashboard data only | `data/results/final/meaning_*.csv`, `figures/final/meaning_vs_iteration.png`, canonical-only `style_vs_meaning_decay.png` |
+| RQ1 headline (all 7 settings) | `python -m src.rq1_all_settings` | saved RQ1 summaries | `data/results/final_all7/` (`family_decay_all7.csv`, `meaning_nli_t3_all7.csv`, `rq1_all7_summary.json`, ...), `figures/final_all7/` |
 | RQ1 structure vs. vocabulary | `python -m src.final_style_audit` | features, scores | `data/results/final/style_audit_*`, `figures/final/style_audit_*.png` |
 | RQ2 attribution | `python -m src.authorship_attribution` | features | `data/results/update2/rq2_authorship_*`, `figures/update2/rq2_attribution_decay.png` |
 | RQ2 without Dipper(high) | `python -m src.rq2_sensitivity` | features | `data/results/update2/rq2_sensitivity_*`, `rq2_error_analysis.csv` |
 | RQ2 Identity Trajectory | `python -m src.identity_trajectory` | features | PCA and t-SNE data in `data/results/update2/`, figures in `figures/update2/` |
 | RQ2 gap figure | `python -m src.identity_gap_figure` | saved RQ2 results | `data/results/final/rq2_identity_gap.csv`, `figures/final/rq2_identity_gap.png` |
-| RQ3 classifiers | `python -m src.paraphraser_fingerprint` | features | `data/results/update2/rq3_*`, confusion matrices in `figures/update2/` |
-| RQ3 follow-up | `python -m src.fingerprint_analysis` | features (scores for the T0-relative condition) | `data/results/final/rq3_*.csv`, `figures/final/rq3_*.png` |
+| RQ3 classifiers (seven-way) | `python -m src.paraphraser_fingerprint` | features | `data/results/final_all7/rq3_*`, confusion matrices in `figures/final_all7/` |
+| RQ3 follow-up (seven-way) | `python -m src.fingerprint_analysis` | features (scores for the T0-relative condition) | `data/results/final_all7/rq3_*.csv`, `figures/final_all7/rq3_*.png` |
+| RQ3 canonical check | add `--classes canonical` to both RQ3 commands | features, scores | `data/results/update2/rq3_*` and `data/results/final/rq3_*`, figures in `figures/update2/` and `figures/final/` |
 
 The full similarity audit takes about 1–1.5 hours on an 8-core laptop and can
 resume after an interruption; `--limit-origins 60` runs a quick check that writes
 `*_sample` outputs instead. The meaning audit downloads
 `cross-encoder/nli-deberta-v3-large` and takes about 20 minutes on a CUDA GPU.
+
+The RQ3 scripts default to seven classes, one per paraphraser setting;
+`--classes canonical` uses the four canonical paraphrasers on the same document
+split. Run the
+RQ3 scripts one at a time: two at once oversubscribe the CPU and each slows down
+many times over (alone, the seven-way classifiers take under a minute and the
+follow-up a few minutes on an 8-core laptop).
 
 The notebooks in `notebooks/` walk through the same analyses interactively:
 `04` data preparation, `05` RQ1 style features, `06` RQ2 attribution, `07` RQ2

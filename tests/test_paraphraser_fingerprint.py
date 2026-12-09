@@ -6,7 +6,7 @@ def raises(error, match):
     return unittest.TestCase().assertRaisesRegex(error, match)
 
 from src.authorship_attribution import FEATURES, make_group_split
-from src.paraphraser_fingerprint import prepare_data, MAPPING, score
+from src.paraphraser_fingerprint import CLASS_SETS, class_labels, prepare_data, MAPPING, score
 
 
 def fixture_data():
@@ -45,6 +45,21 @@ def test_macro_metric_uses_all_four_classes():
     result = score(['ChatGPT', 'PaLM', 'Dipper', 'Pegasus'], ['ChatGPT'] * 4)
     assert result['accuracy'] == .25
     assert isclose(result['macro_f1'], .1)
+
+
+def test_class_sets_keep_canonical_four_or_all_seven_settings():
+    settings = list(CLASS_SETS['all7'])
+    base = fixture_data().query("paraphraser == 'ChatGPT'")
+    frame = pd.concat([base.assign(paraphraser=name) for name in settings], ignore_index=True)
+    canonical = prepare_data(frame)
+    assert set(canonical.paraphraser) == set(MAPPING)
+    assert set(canonical.label) == set(class_labels('canonical')) == {'ChatGPT', 'PaLM', 'Dipper', 'Pegasus'}
+    seven = prepare_data(frame, classes='all7')
+    assert set(seven.label) == set(settings) and len(class_labels('all7')) == 7
+    assert (seven.label == seven.paraphraser).all()
+    assert make_group_split(seven)[1] == make_group_split(canonical)[1]  # same held-out documents
+    with raises(ValueError, match='All 7 target classes'):
+        prepare_data(frame[frame.paraphraser.ne('Dipper(high)')], classes='all7')
 
 if __name__ == '__main__':
     test_split_keeps_sources_paraphrasers_and_stages_together()

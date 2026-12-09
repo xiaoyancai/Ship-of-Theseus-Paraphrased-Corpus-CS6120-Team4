@@ -32,8 +32,7 @@ NLI_LABELS = {
     "bertscore_f1": "BERTScore F1",
 }
 SETTINGS_NOTE = ("Dipper is the standard setting and Dipper(low) and Dipper(high) are its low and "
-                 "high settings; Pegasus has slight and full settings. The four canonical "
-                 "paraphrasers are ChatGPT, PaLM, Dipper and Pegasus(full).")
+                 "high settings; Pegasus has slight and full settings.")
 EXAMPLE_LABELS = {
     "meaning_kept_words_replaced": "Meaning retained despite lexical change",
     "meaning_drift": "Meaning drift",
@@ -73,7 +72,7 @@ def explore():
     mode = st.radio("Browse", ["All documents", "Curated examples"], horizontal=True)
     if mode == "Curated examples":
         category = st.selectbox("Example category", examples["category"].unique(),
-                                format_func=EXAMPLE_LABELS.get)
+                                format_func=lambda category: EXAMPLE_LABELS[category])
         options = examples.loc[examples["category"].eq(category), "chain_id"]
         chain_id = st.selectbox("Example", options, format_func=chain_label)
     else:
@@ -119,24 +118,28 @@ def explore():
 
 def rq1_layers():
     st.subheader("RQ1 · Vocabulary, structure, style and meaning")
-    family = load_result("final/family_decay_canonical.csv").set_index("family")
-    st.line_chart(family.rename(index=FAMILY_LABELS)[STAGES].T, y_label="Normalized departure",
-                  alt="Vocabulary departs most from the original and meaning least; "
-                      "most of the change happens at the first rewrite")
+    family = load_result("final_all7/family_decay_all7.csv").set_index("family")
+    family = family.rename(index=FAMILY_LABELS)[STAGES]
+    st.line_chart(family.T, y_label="Normalized departure",
+                  alt=f"{family['T3'].idxmax()} departs most from the original by T3 and meaning "
+                      f"least; most of the change happens at the first rewrite")
+    ranking = load_result("final_all7/multimodal_fragility_ranking_all7.csv")
     meaning = load_result("final/meaning_summary.csv")
-    canonical = meaning.query("scope == 'canonical' and stage == 'T3' and metric == 'nli_preserved'").iloc[0]
+    t3_pass = meaning.query("scope == 'all' and stage == 'T3' "
+                            "and metric == 'nli_preserved'").iloc[0]
     unrelated = meaning.query("scope == 'random' and metric == 'nli_preserved'").iloc[0]
-    st.caption(f"Full-corpus curves use 74,643 chains from the four canonical paraphrasers. "
-               f"The NLI curve uses the canonical subset of the dashboard sample. At T3, "
-               f"{canonical['mean']:.0%} passed bidirectional entailment "
-               f"(95% CI {canonical['ci_low']:.0%}–{canonical['ci_high']:.0%}, "
-               f"n = {canonical['n']}), versus {unrelated['mean']:.0%} of unrelated pairs.")
+    st.caption(f"Full-corpus curves use {ranking['n_pairs_per_stage'].max():,} chains from all "
+               "seven paraphraser settings. The NLI curve uses the full dashboard sample. At T3, "
+               f"{t3_pass['mean']:.0%} passed bidirectional entailment "
+               f"(95% CI {t3_pass['ci_low']:.0%}–{t3_pass['ci_high']:.0%}, "
+               f"n = {t3_pass['n']}), versus {unrelated['mean']:.0%} of unrelated pairs. "
+               "Dipper(high) rewrites are close to unrelated text from T1 on, which raises the "
+               "pooled meaning drift.")
 
     st.subheader("Detailed metrics")
-    ranking = load_result("update3/multimodal_fragility_ranking.csv")
     departure = ["norm_departure_t1", "norm_departure_t2", "norm_departure_t3"]
     choice = st.segmented_control("Metric family", list(METRIC_FAMILIES), default="skin",
-                                  required=True, format_func=METRIC_FAMILIES.get, key="rq1_family")
+                                  required=True, format_func=lambda family: METRIC_FAMILIES[family], key="rq1_family")
     chosen = ranking.loc[ranking["family"].eq(choice)].sort_values("norm_departure_t3", ascending=False)
     curves = chosen.set_index("label")[departure].set_axis(STAGES[1:], axis=1).assign(T0=0.0)[STAGES].T
     st.line_chart(curves, y_label="Normalized departure",
@@ -167,7 +170,7 @@ def rq1_layers():
             "Raw T3": st.column_config.NumberColumn(format="%.3f"),
             "Pairs per stage": st.column_config.NumberColumn(format="localized"),
         },
-        alt="Normalized departure of all 18 metrics at T1 to T3 for the canonical paraphrasers",
+        alt="Normalized departure of all 18 metrics at T1 to T3 for all seven paraphraser settings",
     )
     st.caption("Normalized departure: 0 = identical to T0; 1 = as different as an unrelated text "
                "from the same domain. Raw scores are similarities (1 = identical to T0) or "
@@ -175,7 +178,7 @@ def rq1_layers():
                "BERTScore are computed on the dashboard sample only.")
 
     with st.expander("Meaning audit details (NLI sample)"):
-        audit = meaning.loc[meaning["scope"].eq("canonical") & meaning["metric"].isin(list(NLI_LABELS))]
+        audit = meaning.loc[meaning["scope"].eq("all") & meaning["metric"].isin(list(NLI_LABELS))]
         audit_table = (audit.pivot(index="metric", columns="stage", values="mean")
                        .reindex(list(NLI_LABELS))
                        .join(audit.query("stage == 'T3'").set_index("metric")
@@ -186,9 +189,32 @@ def rq1_layers():
                      column_config={stage: st.column_config.NumberColumn(format="%.2f")
                                     for stage in STAGES[1:]},
                      alt="Entailment and similarity scores of the NLI audit sample at T1 to T3")
-        st.caption(f"Canonical settings only, n = {canonical['n']} chains per stage "
-                   "(42 per paraphraser). Values are shares of sentences or of chains, "
-                   "except the SBERT and BERTScore similarities.")
+        st.caption(f"All seven settings, n = {t3_pass['n']} chains per stage (42 per paraphraser). "
+                   "Values are shares of sentences or of chains, except the SBERT and BERTScore "
+                   "similarities.")
+
+        by_setting = load_result("final_all7/meaning_nli_t3_all7.csv")
+        keep = by_setting["scope"].isin(["paraphraser", "all", "random"])
+        setting_table = by_setting.loc[keep].assign(
+            Setting=lambda frame: frame["value"].replace(
+                {"all": "All 7 pooled", "unrelated T0 pairs": "Unrelated pairs"}),
+            ci=lambda frame: [f"{low:.0%}–{high:.0%}" for low, high in
+                              zip(frame["pass_ci_low"], frame["pass_ci_high"])])
+        columns = {"Setting": "Setting", "n": "Chains", "forward": "Supported by T0",
+                   "backward": "T0 covered", "contradicted": "Contradicted",
+                   "pass": "Passes", "ci": "Pass 95% CI"}
+        st.dataframe(
+            setting_table[list(columns)].rename(columns=columns), hide_index=True,
+            column_config={
+                **{name: st.column_config.NumberColumn(format="%.2f")
+                   for name in ["Supported by T0", "T0 covered", "Contradicted"]},
+                "Passes": st.column_config.NumberColumn(format="percent"),
+            },
+            alt="T3 entailment for each of the seven settings, highest pass rate first",
+        )
+        st.caption("T3 by setting, highest pass rate first. Supported by T0: share of rewrite "
+                   "sentences entailed by the original. T0 covered: share of original sentences "
+                   "entailed by the rewrite.")
 
 
 def rq2_attribution():
@@ -237,46 +263,31 @@ def rq2_attribution():
 
 def rq3_fingerprints():
     st.subheader("RQ3 · Paraphraser fingerprints")
-    transfer = load_result("final/rq3_stage_transfer.csv")
+    transfer = load_result("final_all7/rq3_stage_transfer.csv")
     same_stage = transfer.loc[transfer["train_stage"].eq(transfer["test_stage"])]
+    majority = load_result("final_all7/rq3_t1_bootstrap.csv").set_index("model").at[
+        "majority_baseline", "accuracy"]
     st.line_chart(same_stage.pivot(index="test_stage", columns="features", values="accuracy")
                   .reindex(STAGES[1:]), y_label="Accuracy",
                   alt="Paraphraser identification gets easier with each rewrite, "
                       "and T0-relative features help most")
-    st.caption("Four-way, same-stage classification. The T0-relative condition assumes access "
-               "to the original text. The majority baseline is about 26%.")
+    counts = load_result("final_all7/rq3_confusion_matrices.csv").query("model == 'random_forest'")
+    same_family = (counts["true_label"].str.split("(").str[0]
+                   == counts["predicted_label"].str.split("(").str[0])
+    family_accuracy = counts.loc[same_family, "count"].sum() / counts["count"].sum()
+    st.caption(f"Seven-way, same-stage classification on the same held-out documents. The "
+               f"T0-relative condition assumes access to the original text. The majority baseline "
+               f"is about {majority:.0%}. Settings of one paraphraser are hard to tell apart: "
+               f"counting a prediction of the right paraphraser at another setting as correct "
+               f"raises T1 accuracy to {family_accuracy:.0%}.")
     with st.expander("Same-stage scores and 95% confidence intervals"):
         st.dataframe(same_stage[["features", "test_stage", "accuracy",
                                  "accuracy_ci_low", "accuracy_ci_high"]], hide_index=True,
                      alt="Same-stage accuracy with 95% confidence intervals")
 
-    st.subheader("Per-class recall at T1")
-    feature_sets = {"recall_23_linguistic": "23 linguistic features",
-                    "recall_with_t0_relative": "+ 16 T0-relative features"}
-    recall = (load_result("final/rq3_relative_class_recall.csv")
-              .set_index("label")[list(feature_sets)].rename(columns=feature_sets))
-    hardest = recall.iloc[:, 0].idxmin()
-    st.bar_chart(recall, stack=False, x_label="Paraphraser", y_label="Recall",
-                 alt=f"{hardest} is the hardest paraphraser to recognize from linguistic "
-                     f"features alone; T0-relative features raise recall for every class")
-    support = (load_result("final/rq3_recall_by_subgroup.csv")
-               .query("dimension == 'dataset'").groupby("label")["n"].sum())
-    pairs = load_result("final/rq3_class_separability.csv").set_index("pair")
-    confused = pairs.at["ChatGPT vs PaLM", "share_PaLM_predicted_ChatGPT"]
-    st.caption(f"Random forest on T1 rewrites ({support.sum():,} test texts). With linguistic "
-               f"features alone, {hardest} is recognized in only "
-               f"{recall.at[hardest, feature_sets['recall_23_linguistic']]:.0%} of cases; "
-               f"{confused:.0%} of PaLM rewrites are labeled ChatGPT.")
-    with st.expander("Per-class scores"):
-        st.dataframe(recall.join(support.rename("Test texts")).rename_axis("Paraphraser")
-                     .reset_index(), hide_index=True,
-                     column_config={name: st.column_config.NumberColumn(format="%.3f")
-                                    for name in feature_sets.values()},
-                     alt="Recall for each paraphraser at T1 with and without T0-relative features")
-
 
 def identity_trajectory():
-    st.subheader("How close do human- and LLM-sourced texts get?")
+    st.subheader("Identity trajectory: how close do human- and LLM-sourced texts get?")
     st.image(str(ROOT / "figures" / "final" / "rq2_identity_gap.png"), width="stretch",
              alt="One rewrite removes about half of the style difference between human- and "
                  "LLM-sourced texts; T2 and T3 change it little, and it never reaches zero.")
@@ -303,31 +314,31 @@ def identity_trajectory():
 def main():
     st.set_page_config(page_title="Ship of Theseus · Authorial Identity", layout="wide")
     st.title("Tracing authorial identity through iterative paraphrasing")
-    explore_tab, rq1_tab, rq2_tab, rq3_tab, identity_tab, conclusion_tab = st.tabs(
+    explore_tab, rq1_tab, rq2_tab, rq3_tab, conclusion_tab = st.tabs(
         ["Compare documents", "RQ1 · Layer drift", "RQ2 · Source attribution",
-         "RQ3 · Paraphraser fingerprints", "Identity trajectory", "Conclusion"])
+         "RQ3 · Paraphraser fingerprints", "Conclusion"])
     with explore_tab:
         explore()
     with rq1_tab:
         rq1_layers()
     with rq2_tab:
         rq2_attribution()
+        identity_trajectory()
     with rq3_tab:
         rq3_fingerprints()
-    with identity_tab:
-        identity_trajectory()
     with conclusion_tab:
         st.markdown("""
 Repeated paraphrasing changes different parts of a text's identity at different rates.
-Among the four canonical paraphrasers, vocabulary and stylometry drift more than syntactic
-structure by T3, while meaning shows the smallest departure. Bidirectional entailment
-passes for 70% of the 168 canonical T3 pairs audited (95% CI 63–77%), against 3%
-of unrelated pairs. High embedding similarity can coexist with omitted or contradicted claims.
+Across all seven paraphraser settings, stylometry and vocabulary drift most by T3, syntactic
+structure less, and meaning least. Bidirectional entailment passes for 70% of the 294 T3 pairs
+audited (95% CI 65–75%), against 3% of unrelated pairs, ranging from 98% for Dipper(low) to
+17% for Dipper(high). High embedding similarity can coexist with omitted or contradicted claims.
 
 The original source category becomes harder to recover. Balanced accuracy for the classifier
 trained on T0 falls from 80.0% at T0 to 63.1% at T3 across all variants, and to 65.2%
-when Dipper(high) is excluded. Meanwhile, four-way same-stage paraphraser identification
-using linguistic features rises from 64.0% at T1 to 72.3% at T3. Together, these results
+when Dipper(high) is excluded. Meanwhile, seven-way same-stage identification of the
+paraphraser setting using linguistic features rises from 48.5% at T1 to 55.6% at T3. Together,
+these results
 show that broad meaning often survives even as evidence of the original source weakens
 and traces of the rewriting system become more detectable.
 

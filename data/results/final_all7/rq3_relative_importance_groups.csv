@@ -1,0 +1,6 @@
+feature,n_features,importance_mean,importance_std
+"Lexical overlap with T0 (BLEU, word n-grams)",4,0.5435634609705615,0.002799746634185965
+23 linguistic features,23,0.1627109066494783,0.002133706185454247
+"Structural change vs T0 (POS n-grams, dep triples, POS TV, depth)",6,0.1151741163832715,0.0023527488862417037
+Style distance to T0 (5 features),5,0.07080707930080715,0.0016816331409410896
+SBERT cosine to T0,1,0.05380380899381302,0.0007566029058750785

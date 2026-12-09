@@ -1,0 +1,32 @@
+{
+  "classes": "all7",
+  "labels": [
+    "ChatGPT",
+    "PaLM",
+    "Dipper",
+    "Dipper(low)",
+    "Dipper(high)",
+    "Pegasus(full)",
+    "Pegasus(slight)"
+  ],
+  "split": "same group_id 80/20 split as src.paraphraser_fingerprint (seed, dataset-stratified)",
+  "bootstrap": {
+    "samples": 2000,
+    "cluster": "group_id",
+    "interval": "percentile 95%"
+  },
+  "permutation_importance": {
+    "model": "random_forest",
+    "metric": "macro-F1 drop",
+    "repeats": 10
+  },
+  "t0_relative_features": true,
+  "top_single_features": [
+    "average_word_length",
+    "sentence_length_mean",
+    "pos_PUNCT",
+    "sentence_length_variance",
+    "type_token_ratio"
+  ],
+  "most_confused_pair": "ChatGPT vs PaLM"
+}

@@ -64,9 +64,14 @@ import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
+
+if TYPE_CHECKING:
+    from spacy.language import Language
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_VERSION = 1
@@ -197,7 +202,7 @@ def feature_distances(reference: pd.DataFrame, candidate: pd.DataFrame) -> pd.Da
     return pd.DataFrame(result, index=candidate.index)
 
 
-def departure(values: pd.Series | np.ndarray, metric: str) -> np.ndarray:
+def departure(values: ArrayLike, metric: str) -> np.ndarray:
     values = np.asarray(values, dtype=float)
     return 1.0 - values if METRICS[metric][2] == "similarity" else values
 
@@ -324,27 +329,27 @@ def build_random_pairs(
 # Step 1: lexical + structural overlap (spaCy, multiprocess, cached)
 # ---------------------------------------------------------------------------
 
-_NLP = None
+_NLP: Language | None = None
 
 
-def _init_worker() -> None:
+def _init_worker() -> Language:
     global _NLP
     import spacy
 
     _NLP = spacy.load(SPACY_MODEL, disable=["ner", "lemmatizer"])
+    return _NLP
 
 
 def score_pair_chunk(task: tuple[list[int], list[str], list[str]]) -> pd.DataFrame:
     """Score (reference, candidate) text pairs; parses each unique text once."""
     import sacrebleu
 
-    if _NLP is None:
-        _init_worker()
+    nlp = _NLP if _NLP is not None else _init_worker()
     pair_ids, references, candidates = task
     unique = list(dict.fromkeys(list(references) + list(candidates)))
     profiles = {
         text: doc_profile(doc)
-        for text, doc in zip(unique, _NLP.pipe(unique, batch_size=32))
+        for text, doc in zip(unique, nlp.pipe(unique, batch_size=32))
     }
     rows = []
     for pair_id, reference, candidate in zip(pair_ids, references, candidates):
@@ -355,6 +360,14 @@ def score_pair_chunk(task: tuple[list[int], list[str], list[str]]) -> pd.DataFra
         row.update(compare_profiles(profiles[reference], profiles[candidate]))
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def read_frame(path: Path) -> pd.DataFrame:
+    """Load a pickled DataFrame; pd.read_pickle can return any object, so check it."""
+    frame = pd.read_pickle(path)
+    if not isinstance(frame, pd.DataFrame):
+        raise TypeError(f"{path} must contain a DataFrame, not {type(frame).__name__}")
+    return frame
 
 
 def _atomic_pickle(frame: pd.DataFrame, path: Path) -> None:
@@ -421,7 +434,7 @@ def run_lexstruct(
                     )
 
     scores = pd.concat(
-        [pd.read_pickle(cache_dir / f"{name}.pkl") for name, _ in tasks],
+        [read_frame(cache_dir / f"{name}.pkl") for name, _ in tasks],
         ignore_index=True,
     )
     if scores["pair_id"].duplicated().any() or len(scores) != len(pairs):
@@ -540,7 +553,7 @@ def run_bertscore(
     batch_size: int = 16,
 ) -> pd.DataFrame:
     if cache_path.exists():
-        cached = pd.read_pickle(cache_path)
+        cached = read_frame(cache_path)
         if set(cached["pair_id"]) == set(pairs["pair_id"]):
             return cached
     from bert_score import BERTScorer
@@ -778,7 +791,7 @@ def plot_fragility(table: pd.DataFrame, output: Path, subtitle: str = "") -> Non
         label_x = np.nanmax([row.front_load_share, row.front_load_share_ci_high])
         right.text(label_x + 0.03, i, f"{row.front_load_share:.2f}",
                    va="center", fontsize=8, color=INK_SECONDARY)
-    labels = [row.label for row in data.itertuples()]
+    labels = data["label"].tolist()
     left.set_yticks(y, labels)
     left.axvline(1.0, color=INK_SECONDARY, linestyle=":", linewidth=1)
     left.text(1.0, len(data) - 0.3, " unrelated text", fontsize=8, color=INK_SECONDARY, va="bottom")
@@ -801,7 +814,7 @@ def plot_fragility(table: pd.DataFrame, output: Path, subtitle: str = "") -> Non
     fig.suptitle("RQ1: Which linguistic planks are replaced first? (sorted by T1 departure)"
                  + (f"\n{subtitle}" if subtitle else ""),
                  x=0.01, ha="left", color=INK, fontsize=12)
-    fig.tight_layout(rect=[0, 0.05, 1, 0.97])
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200, facecolor="white")
     plt.close(fig)
@@ -815,13 +828,15 @@ SKELETON_VS_SKIN = [
 ]
 
 
-def plot_skeleton_vs_skin(summary: pd.DataFrame, output: Path) -> None:
+def plot_skeleton_vs_skin(summary: pd.DataFrame, output: Path, pooled: str = "canonical") -> None:
+    """First panel pools the scope's chains (canonical = 4 brief paraphrasers, all = 7 settings)."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    panels = [("canonical", "4 canonical")] + [
+    pooled_value = {"canonical": "4 canonical", "all": "all"}[pooled]
+    panels = [(pooled, pooled_value)] + [
         ("paraphraser", value)
         for value in sorted(summary.loc[summary["scope"].eq("paraphraser"), "value"].unique())
     ]
@@ -836,7 +851,7 @@ def plot_skeleton_vs_skin(summary: pd.DataFrame, output: Path) -> None:
             yvalues = [0.0] + [series.get(s, np.nan) for s in ["T1", "T2", "T3"]]
             ax.plot(range(4), yvalues, color=FAMILY_COLORS[family], linestyle=linestyle, linewidth=2,
                     marker=FAMILY_MARKERS[family], markersize=6, label=label)
-        title = "4 canonical paraphrasers" if scope == "canonical" else value
+        title = {"canonical": "4 canonical paraphrasers", "all": "All 7 settings pooled"}.get(scope, value)
         ax.set_title(title, loc="left", color=INK, fontsize=10)
         ax.set_xticks(range(4), ["T0", "T1", "T2", "T3"])
         ax.axhline(1.0, color=INK_SECONDARY, linestyle=":", linewidth=1)
@@ -851,7 +866,7 @@ def plot_skeleton_vs_skin(summary: pd.DataFrame, output: Path) -> None:
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=9)
     fig.suptitle("Skeleton vs. skin: structural and lexical departure from T0, on a chance-normalized scale",
                  x=0.01, ha="left", color=INK, fontsize=12)
-    fig.tight_layout(rect=[0, 0.05, 1, 0.96])
+    fig.tight_layout(rect=(0, 0.05, 1, 0.96))
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=200, facecolor="white")
     plt.close(fig)
@@ -938,7 +953,7 @@ def run(args: argparse.Namespace) -> dict:
     dashboard_dir = args.dashboard_dir or ROOT / f"data/dashboard{suffix}"
     scores_path = ROOT / f"data/processed/update3_multimodal_scores{suffix}.parquet"
 
-    chains = pd.read_pickle(args.chains)
+    chains = read_frame(args.chains)
     if limited:
         chains = limit_to_origins(chains, args.limit_origins, args.seed)
     chains = chains.reset_index(drop=True)
@@ -1005,7 +1020,7 @@ def run(args: argparse.Namespace) -> dict:
         timings["bertscore_min"] = (time.time() - step) / 60
 
     step = time.time()
-    features = pd.read_pickle(args.features)
+    features = read_frame(args.features)
     pairs = attach_feature_distances(pairs, features)
     timings["features_min"] = (time.time() - step) / 60
 
