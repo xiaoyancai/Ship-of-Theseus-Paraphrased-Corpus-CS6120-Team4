@@ -40,11 +40,13 @@ replaced first":
   i.e. the fraction of the total T0->T3 departure already reached at T1.
 
 Confidence intervals are percentile intervals from a group_id-clustered
-bootstrap. The headline ranking pools the four canonical paraphrasers of the
-project brief (ChatGPT, PaLM, Dipper, Pegasus(full)); an all-seven-settings
-ranking is written alongside. Dipper(high) rewrites are largely unrelated to
-their T0 (SBERT cosine near zero), so pooling it in would mix paraphrasing with
-content replacement.
+bootstrap. This script writes two rankings: one pooling the four canonical
+paraphrasers (ChatGPT, PaLM, Dipper, Pegasus(full)) and one pooling all seven
+settings. The paper and dashboard use the all-seven ranking
+(src/rq1_all_settings.py saves it, with its figure, under final_all7/); the canonical
+one is a robustness check. Dipper(high) rewrites are largely unrelated to their
+T0 (SBERT cosine near zero), so it raises the pooled departures and is also
+reported separately.
 
 Run
 ---

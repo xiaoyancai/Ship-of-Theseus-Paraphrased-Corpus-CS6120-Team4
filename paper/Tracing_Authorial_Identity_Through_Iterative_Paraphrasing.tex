@@ -1,0 +1,332 @@
+\documentclass[sigconf,nonacm]{acmart}
+\setcopyright{none}
+\settopmatter{printacmref=false,printccs=false,printfolios=false,authorsperrow=2}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{xurl}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta}
+\definecolor{gapc}{HTML}{6A4C93}
+\definecolor{edgec}{HTML}{2A9D8F}
+\definecolor{humanc}{HTML}{2B6CB0}
+\definecolor{llmc}{HTML}{D95F02}
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\emergencystretch}{2em}
+\title{Tracing Authorial Identity Through Iterative Paraphrasing}
+\author{Chuwei Cai}
+\affiliation{\institution{Northeastern University}\country{USA}}
+\email{cai.chuw@northeastern.edu}
+\author{Xiaoyan Cai}
+\affiliation{\institution{Northeastern University}\country{USA}}
+\email{cai.xiaoyan@northeastern.edu}
+\author{Chuwei Du}
+\affiliation{\institution{Northeastern University}\country{USA}}
+\email{du.chu@northeastern.edu}
+\author{Lexin Yi}
+\affiliation{\institution{Northeastern University}\country{USA}}
+\email{yi.l@northeastern.edu}
+\raggedbottom
+\begin{document}
+\begin{abstract}
+We study how three successive machine paraphrases change a text's wording, grammatical structure, meaning and recoverable source. The Ship of Theseus Paraphrased Corpus yields 132,659 complete T0--T3 chains across seven domains, Human and six LLM source labels, and seven paraphraser settings. Pooled over all seven settings, vocabulary and stylometry show the largest normalized departure from the original at the third rewrite; syntactic structure changes less than vocabulary at every n-gram order, and meaning changes least. In a balanced sentence-level entailment audit, 70\% of 294 third rewrites pass a bidirectional criterion, compared with 3\% of unrelated pairs. The balanced accuracy of a classifier trained on originals to distinguish human from language-model sources decreases from 80.0\% to 63.1\%, with the largest loss at the first rewrite. Seven-way classification of the paraphraser setting with linguistic features increases from 48.5\% at the first rewrite to 55.6\% at the third (majority baseline 14.6\%); the lightest rewriters are the hardest to identify. We argue that authorial identity splits under iterative rewriting: much of the content remains traceable to the original writer, while the style increasingly reflects the paraphraser.
+
+Code, results, the Streamlit dashboard and the Identity Trajectory data are available at \url{https://github.com/xiaoyancai/Ship-of-Theseus-Paraphrased-Corpus-CS6120-Team4/tree/final}.
+\end{abstract}
+\maketitle
+
+\section{Introduction and Problem Description}
+If every plank in a ship is replaced, what makes it the same ship? Large language models can repeatedly rewrite a passage without necessarily changing its central meaning, which turns the Ship of Theseus paradox into a practical forensic question: does a text keep its author's identity as its vocabulary, syntax and stylistic cues are successively replaced? The question matters for AI-text detection, plagiarism and source attribution, because a single paraphrase can launder text past detectors \cite{krishna2023}. Iterative paraphrasing also provides a controlled experiment: the text is rewritten repeatedly while the original remains available for comparison.
+
+We study original documents (T0) and three sequential rewrites (T1--T3) from the Ship of Theseus Paraphrased Corpus \cite{tripto2024}, produced by ChatGPT, PaLM, Dipper and Pegasus at several rewriting strengths. We ask three questions. \textbf{RQ1} (style versus content decay): which linguistic ``planks'' are replaced first, and does the meaning survive to T3? \textbf{RQ2} (point of no return): after how many rewrites does a classifier trained on originals lose the original \emph{Human versus LLM} source category? \textbf{RQ3} (paraphraser fingerprints): can we identify which system rewrote the text? These outcomes should not be conflated. A text can be lexically dissimilar to its source yet retain its claims; source-category detection may fail even if some stylistic traces remain; and the rewriting system can imprint a new pattern without restoring the original author. Here, ``source identity'' means an original-source category, not an individual writer, and ``paraphraser'' means the transformation system rather than the source generator.
+
+\section{Background and Related Work}
+We review 22 papers on attribution, obfuscation and detection, paraphrase generation, and meaning measurement.
+
+\noindent\textbf{1. Authorship Attribution for Neural Text Generation.} Uchendu et al. \cite{uchendu2020} studied attribution of machine-generated text. They tested human--machine classification and generator identification using eight neural generators. Higher-quality outputs confused classifiers more often, making attribution harder.\par
+
+\noindent\textbf{2. Threads of Subtlety: Detecting Machine-Generated Texts Through Discourse Motifs.} Kim et al. \cite{kim2024} examined discourse differences between human and machine writing. They extracted motifs from hierarchical document representations for classification. Discourse features improved detection, including on paraphrased text.\par
+
+\noindent\textbf{3. A Multifaceted Framework to Evaluate Evasion, Content Preservation, and Misattribution in Authorship Obfuscation Techniques.} Altakrori et al. \cite{altakrori2022} evaluated authorship obfuscation. They tested stronger attribution models across topics and measured evasion, content preservation, and misattribution. Simple back-translation remained competitive across these objectives.\par
+
+\noindent\textbf{4. Paraphrasing Evades Detectors of AI-Generated Text, but Retrieval Is an Effective Defense.} Krishna et al. \cite{krishna2023} studied detection after paraphrasing. They developed DIPPER and evaluated rewritten text against AI-text detectors. Paraphrasing substantially weakened detection while largely preserving meaning.\par
+
+\noindent\textbf{5. BERTScore: Evaluating Text Generation with BERT.} Zhang et al. \cite{zhang2020} investigated semantic evaluation beyond word overlap. They proposed BERTScore using contextual token embeddings and compared it with human judgments. It better captured similarity between differently worded texts than traditional overlap metrics.\par
+
+\noindent\textbf{6. A Ship of Theseus: Curious Cases of Paraphrasing in LLM-Generated Texts.} Tripto et al. \cite{tripto2024} examined authorship signals under repeated paraphrasing. They built a corpus linking original texts to successive machine rewrites and tested attribution. Classification performance declined across paraphrasing rounds.\par
+
+\noindent\textbf{7. On the Evaluation Metrics for Paraphrase Generation.} Shen et al. \cite{shen2022} assessed automatic paraphrase metrics. They compared lexical and neural scores against human judgments and proposed ParaScore. BLEU and ROUGE did not consistently reflect human preferences.\par
+
+\noindent\textbf{8. Paraphrase Generation and Evaluation on Colloquial-Style Sentences.} Sj\"oblom et al. \cite{sjoblom2020} studied multilingual colloquial paraphrases. They generated text with RNN and Transformer models and compared BLEU and BERTScore with human ratings. BERTScore correlated better at sentence level.\par
+
+\noindent\textbf{9. DetectGPT: Zero-Shot Machine-Generated Text Detection Using Probability Curvature.} Mitchell et al. \cite{mitchell2023} investigated zero-shot AI-text detection. They proposed DetectGPT, comparing text likelihood with perturbed alternatives. Detection weakened as more text was revised.\par
+
+\noindent\textbf{10. Adversarial Authorship Attribution for Deobfuscation.} Zhai et al. \cite{zhai2022} studied recovering attribution from obfuscated writing. They adversarially trained classifiers on transformed examples. This reduced obfuscation effectiveness, suggesting some authorial signals can be recovered.\par
+
+\noindent\textbf{11. Topic or Style? Exploring the Most Useful Features for Authorship Attribution.} Sari et al. \cite{sari2018} compared topical and stylistic authorship cues. They evaluated feature representations across four datasets. Feature effectiveness varied by dataset, and their model improved performance on two datasets.\par
+
+\noindent\textbf{12. Idiosyncratic but not Arbitrary: Learning Idiolects in Online Registers Reveals Distinctive yet Consistent Individual Styles.} Zhu and Jurgens \cite{zhu2021} examined individual writing styles across online registers. They trained neural authorship representations using cross-author comparisons and perturbations. The representations captured distinctive, consistent stylistic differences.\par
+
+\noindent\textbf{13. TinyStyler: Efficient Few-Shot Text Style Transfer with Authorship Embeddings.} Horvitz et al. \cite{horvitz2024} studied few-shot authorship style transfer. They combined a small language model with pretrained authorship embeddings. TinyStyler outperformed stronger baselines, including GPT-4, with fewer parameters.\par
+
+\noindent\textbf{14. JAMDEC: Unsupervised Authorship Obfuscation using Constrained Decoding over Small Language Models.} Fisher et al. \cite{fisher2024} investigated authorship obfuscation while preserving meaning. They developed JAMDEC using constrained decoding with small models. It outperformed earlier small-model methods and competed with larger systems.\par
+
+\noindent\textbf{15. A Large-Scale Computational Study of Content Preservation Measures for Text Style Transfer and Paraphrase Generation.} Babakov et al. \cite{babakov2022} evaluated content-preservation metrics. They compared 57 measures across 19 datasets and introduced Mutual Implication Score. Cross-encoders generally outperformed traditional metrics.\par
+
+\noindent\textbf{16. PEGASUS: Pre-training with Extracted Gap-sentences for Abstractive Summarization.} Zhang et al. \cite{zhang2020pegasus} pre-trained a Transformer encoder--decoder by masking whole sentences and generating them. The model reached state-of-the-art ROUGE on 12 summarization datasets. Its summarization objective is relevant to the omissions we observe in Pegasus rewrites.\par
+
+\noindent\textbf{17. Learning Universal Authorship Representations.} Rivera-Soto et al. \cite{riverasoto2021} asked whether authorship representations learned in one domain transfer to others. They tested zero-shot transfer across Amazon reviews, fanfiction and Reddit. Transfer worked well between some domains and poorly between others, which motivates our held-out-domain tests.\par
+
+\noindent\textbf{18. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks.} Reimers and Gurevych \cite{reimers2019} trained siamese BERT networks to produce sentence embeddings compared by cosine similarity. This made large-scale semantic similarity search efficient. We use an SBERT model to track meaning across the full corpus.\par
+
+\noindent\textbf{19. BLEU: a Method for Automatic Evaluation of Machine Translation.} Papineni et al. \cite{papineni2002} scored candidate translations by clipped n-gram precision with a brevity penalty. BLEU correlated with human judgments at the corpus level. We treat it as a surface (``skin'') measure, never as a semantic one.\par
+
+\noindent\textbf{20. DeBERTa: Decoding-enhanced BERT with Disentangled Attention.} He et al. \cite{he2021deberta} separated content and position in attention and added an enhanced mask decoder. DeBERTa improved over BERT and RoBERTa on natural-language-understanding benchmarks. Our entailment audit uses a DeBERTa-v3 NLI cross-encoder.\par
+
+\noindent\textbf{21. Simple but Challenging: Natural Language Inference Models Fail on Simple Sentences.} Luo et al. \cite{luo2022} built a test set of simple sentence pairs. BERT, RoBERTa and DeBERTa models trained on MNLI or SNLI scored below 35.4\% on it. We therefore treat NLI outputs as model judgments and inspect paired examples.\par
+
+\noindent\textbf{22. ROUGE: A Package for Automatic Evaluation of Summaries.} Lin \cite{lin2004} measured n-gram and longest-common-subsequence overlap between system and reference summaries. ROUGE became a standard recall-oriented overlap metric. We compute ROUGE-L on a stratified sample as an additional surface-overlap measure.\par
+
+\section{Dataset and Processing}
+The corpus contains seven domains: CMV, ELI5, SciGen, TLDR, WP, XSum and Yelp. Original labels are Human or one of six LLM source families (OpenAI, PaLM, LLAMA, BigScience, Tsinghua and Eleuther-AI). Each chain comprises an original T0 and sequential paraphrases T1--T3. Four paraphraser families appear in seven settings: ChatGPT, PaLM, Dipper (standard, low, high) and Pegasus (slight, full). All results pool the seven settings.
+
+We normalize \texttt{version\_name} into stages, align on dataset, document key, source and paraphraser, and keep only complete nonempty four-stage chains. This gives \textbf{132,659 chains} (Table~\ref{tab:corpus}), or 530,636 stage records, and each setting contributes between 16,924 (PaLM) and 19,342 chains. Feature extraction parses 411,463 unique strings after exact deduplication, then joins features back to stage records; 48 stage records (0.009\%) miss one or more word-based features, and model pipelines fit median imputation on training data only. The \texttt{dataset::key} group identifier keeps all source versions and paraphraser settings of a document within one split. A lexical baseline uses Human-origin Yelp and XSum: 3,718 complete chains, of which 3,276 chains from 819 keys have rewrites by all four paraphrasers (ChatGPT, PaLM, Dipper and Pegasus); its BLEU and BERTScore values come from earlier score files whose model configuration was not recorded, so we use it only as a descriptive check.
+
+A raw-corpus check shows that Dipper(high) often does not paraphrase: depending on the domain, 16--88\% of its T1 rewrites have a word-set Jaccard similarity below 0.1 with T0, against at most 3\% for every other setting. The anomaly is present in the released corpus rather than introduced by our alignment, so we keep Dipper(high) in the pooled results, report it separately and repeat RQ2 without it.
+
+\begin{table}[t]
+\caption{Complete T0--T3 chains by domain and original source.}
+\label{tab:corpus}\centering\small
+\begin{tabular}{lrrr}\toprule
+Domain & Human & LLM & Total\\\midrule
+CMV & 1,763 & 9,482 & 11,245\\
+ELI5 & 3,301 & 18,721 & 22,022\\
+SciGen & 3,047 & 15,337 & 18,384\\
+TLDR & 2,663 & 14,330 & 16,993\\
+WP & 3,065 & 15,437 & 18,502\\
+XSum & 3,190 & 19,173 & 22,363\\
+Yelp & 3,429 & 19,721 & 23,150\\\midrule
+Total & 20,458 & 112,201 & 132,659\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+\subsection{RQ1: Multi-Modal Similarity Audit}
+We compare every rewrite with its own T0 using four families of measures. \emph{Skin} (vocabulary): sentence BLEU (SacreBLEU, 13a tokenization, scaled to 0--1), word 1/2/3-gram overlap F1 over lowercased spaCy tokens (punctuation included) and, on a stratified sample of 4,425 pairs, ROUGE-L \cite{lin2004}. \emph{Skeleton} (structure): POS 1/2/3-gram overlap, dependency-triple overlap (head POS, relation, dependent POS; root excluded), the total-variation distance between POS distributions, $D_{\mathrm{POS}}=\tfrac12\sum_p|q_p(T_g)-q_p(T_0)|$ over 17 universal tags, and absolute dependency-depth change, where depth is the mean of sentence maximum paths to the root (spaCy \texttt{en\_core\_web\_sm}). \emph{Style}: type--token ratio, mean sentence length, sentence-length variance, punctuation per 100 words and average word length, each compared by the bounded change $|f(T_g)-f(T_0)|/(|f(T_g)|+|f(T_0)|)$ (zero when both values are zero). \emph{Meaning}: SBERT cosine (\texttt{all-MiniLM-L6-v2}; a length-weighted mean of normalized 160-word window embeddings) on all chains, plus BERTScore (\texttt{distilbert-base-uncased}, no baseline rescaling) on the same sample.
+
+To put all metrics on one scale, we divide each departure (one minus a similarity, or a distance) by the mean departure between unrelated originals from the same domain (7,000 pairs, 1,000 per domain). Zero means identical to T0 and one means as different as an unrelated text; a single pair can exceed one. Family scores average their metrics, and the share of the T3 departure already reached at T1 measures how front-loaded the change is. Confidence intervals use 1,000 bootstrap resamples of document groups.
+
+Similarity can miss omitted or altered claims, so we also score a balanced audit sample of 294 chains, three per domain, setting and source category (Human or LLM), with a DeBERTa NLI cross-encoder (\texttt{nli-deberta-v3-large}) \cite{he2021deberta}. Sentences longer than 60 words are split into 60-word segments. Each sentence of one text is compared with one- and three-sentence windows of the other and counts as entailed if any window reaches entailment probability 0.5. The forward share (T0$\Rightarrow$T$_g$) measures support for the rewrite's claims and the backward share (T$_g\Rightarrow$T0) measures coverage of the original. A pair passes the \emph{bidirectional criterion} if both shares reach 0.5, which indicates substantial content retention rather than full semantic equivalence; 210 unrelated same-domain pairs (30 per domain) give the chance level. Full-corpus measures are normalized with domain-specific unrelated-text baselines, whereas the NLI departure (one minus the harmonic mean of the forward and backward shares) uses the pooled baseline of these 210 pairs from the seven domains.
+
+\subsection{RQ2: Original-Source Attribution}
+After median imputation and standardization, we fit a class-balanced radial-basis SVM ($C=1$) to 23 features (the five stylometric measures, 17 POS proportions and dependency depth) of \emph{T0 only}, then test the unchanged model at each stage. Groups are split 80/20, stratified by dataset with seed 42 (2,416 training and 604 test groups). Training uses 15,469 deduplicated originals; held-out T0 has 3,873 originals, while each later stage pools 26,598 variants. We report balanced accuracy and macro-F1 with 2,000-sample group-bootstrap intervals, and repeat the evaluation without Dipper(high). For the Identity Trajectory, we fit a two-component PCA (34\% of feature variance) on training groups, project all groups, average Human and LLM centroids equally over the seven domains and measure their distance at each stage; a balanced 2,800-record t-SNE gives a complementary view.
+
+\subsection{RQ3: Paraphraser Fingerprints}
+With one class per paraphraser setting (seven classes) we use the same group split (106,061 training and 26,598 test texts per stage) and compare a majority baseline, class-balanced logistic regression and a class-balanced random forest (200 trees, minimum leaf size 3). Inputs are the 23 linguistic features of the rewrite only; dataset, source and group identifiers are excluded. We evaluate every train/test stage combination from T1 to T3, permutation importance (macro-F1 drop, 10 repeats) and leave-one-domain-out transfer. A second condition, which assumes access to the original, adds 16 T0-relative change features: four lexical (BLEU and word 1/2/3-gram overlap), six structural (POS 1/2/3-gram overlap, dependency-triple overlap, POS total-variation distance and absolute dependency-depth change), one semantic (SBERT cosine) and five stylistic (the bounded change in each stylometric measure).
+
+\section{Result Analysis}
+\subsection{RQ1: Which Planks Are Replaced First?}
+Figure~\ref{fig:decay} shows that every family moves most sharply at the first rewrite: 75--82\% of each family's T3 departure (65--84\% for single metrics) is already present at T1. Stylometry and vocabulary depart most, followed by syntactic structure; at T3 the normalized values are 0.68, 0.67 and 0.63. Meaning departs least: SBERT reaches 0.30 and the NLI measure 0.39. Dipper(high), whose rewrites are close to unrelated text, accounts for about half of the pooled SBERT departure (1.08 at T3, against at most 0.31 for any other setting). Among the style features, sentence-length variance changes most (T3 retention .628 across all settings) and average word length least (.963); rewrites tend toward shorter, more regular sentences.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=.72\textwidth]{style_vs_meaning_decay.png}
+\caption{RQ1: normalized departure from T0 for all seven paraphraser settings (0 = identical, 1 = unrelated same-domain text). Thick lines are family means; thin lines are single metrics. The NLI curve uses the 294-chain audit.}
+\label{fig:decay}
+\end{figure*}
+
+\paragraph{Did the skeleton outlast the skin?} Yes, but it was not left intact. At every n-gram order the POS sequence departs less than the word sequence: at T3, 0.51 versus 0.54 for unigrams, 0.60 versus 0.66 for bigrams and 0.66 versus 0.73 for trigrams. Dependency triples track POS bigrams closely (Figure~\ref{fig:skeleton}). The gap is widest for standard Dipper (word bigrams 0.86 versus POS bigrams 0.66 at T3) and ChatGPT (0.74 versus 0.58), which replace vocabulary while keeping much of the sentence frame. It narrows for PaLM (0.60 versus 0.54) and disappears for both Pegasus settings, whose rewrites change words and structure together. Dipper(high) is near the unrelated-text level on every family by T1, including SBERT (0.96). Paraphrasers therefore swap the skin first and rebuild the skeleton more slowly: syntactic features are more stable under rewriting than vocabulary, but not invariant. Structural change is not uniform either (Table~\ref{tab:rq1}): ChatGPT lengthens dependency paths by $+.349$ links at T3, whereas Pegasus(full) shortens them by $-1.246$.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=\textwidth]{skeleton_vs_skin.png}
+\caption{Skeleton versus skin: normalized departure from T0 for word bigrams (skin), POS bigrams and dependency triples (skeleton) and SBERT (meaning), for all seven settings pooled and for each setting.}
+\label{fig:skeleton}
+\end{figure*}
+
+\begin{table}[t]
+\caption{T3 structural drift by paraphraser relative to its T0. $|\Delta d|$ and $\Delta d$ are absolute and signed dependency-depth change.}
+\label{tab:rq1}\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}\toprule
+Paraphraser & POS drift & $|\Delta d|$ & $\Delta d$\\\midrule
+ChatGPT & .126 & 1.000 & $+.349$\\
+PaLM & .110 & .862 & $+.102$\\
+Dipper & .149 & 1.025 & $-.330$\\
+Dipper(low) & .096 & .867 & $-.049$\\
+Dipper(high) & .281 & 1.963 & $-.518$\\
+Pegasus(slight) & .072 & .565 & $-.442$\\
+Pegasus(full) & .148 & 1.337 & $-1.246$\\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Did the meaning survive to T3?} Mostly, but less than embedding similarity suggests. In the matched Human-source Yelp/XSum baseline, lexical overlap falls at every rewrite while BERTScore stays high; for ChatGPT on XSum, BLEU drops from .262 at T1 to .201 at T3 while BERTScore moves only from .892 to .874. On the balanced audit sample, 70\% of 294 T3 pairs pass the bidirectional criterion (95\% CI 65--75\%), against 3\% of unrelated pairs; passing indicates substantial content retention, not full equivalence. Table~\ref{tab:nli} shows that intensity and direction both matter. The light settings Dipper(low) and Pegasus(slight) pass 98\% and 93\%, whereas only 17\% of Dipper(high) rewrites pass and 41\% of its T3 sentences are contradicted. Pegasus(full) produces supported statements while dropping detail, whereas standard Dipper more often adds unsupported claims, and the NLI model flags 24\% of its T3 sentences as contradicted. Figure~\ref{fig:meaning} compares SBERT, BERTScore and NLI for every setting. In SciGen chain \texttt{sci\_gen-706}, Dipper turns a proposed tool into one that has been built and strengthens a qualified claim, yet SBERT is still 0.79; the Pegasus(full) rewrite of \texttt{eli5-16757} keeps one side of a balanced argument with SBERT 0.95 and zero backward entailment. These failures all occur at high similarity, so similarity alone overstates preservation.
+
+\begin{table}[t]
+\caption{T3 bidirectional entailment for each setting (42 chains each), the pooled audit and 210 unrelated pairs. Forward is support for the rewrite; backward is coverage of the original.}
+\label{tab:nli}\centering\small
+\begin{tabular}{lrrr}\toprule
+Setting & Forward & Backward & Pass\\\midrule
+Dipper(low) & .92 & .83 & 98\%\\
+Pegasus(slight) & .98 & .77 & 93\%\\
+ChatGPT & .93 & .75 & 90\%\\
+PaLM & .92 & .77 & 83\%\\
+Pegasus(full) & .97 & .48 & 57\%\\
+Dipper & .65 & .51 & 50\%\\
+Dipper(high) & .39 & .21 & 17\%\\\midrule
+All seven & .82 & .62 & 70\%\\
+Unrelated & .22 & .25 & 3\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=.96\textwidth]{meaning_vs_iteration.png}
+\caption{RQ1: semantic similarity to T0 by paraphraser and iteration: SBERT on all 132,659 chains, BERTScore on a stratified sample and NLI entailment F1 on the 294-chain audit.}
+\label{fig:meaning}
+\end{figure*}
+
+\subsection{RQ2: When Is the Source Lost?}
+The T0-trained SVM's balanced accuracy falls from .800 at T0 to .669 at T1, .646 at T2 and .631 at T3 (Figure~\ref{fig:rq2}; Table~\ref{tab:rq2}). The largest decline is at T1: macro-F1 drops by .140 between T0 and T1 and by only .018 from T1 to T3. At T3 the balanced-accuracy interval [.620, .642] remains above chance, so \textbf{we observe no point of no return through T3} for this source-category task; identity loss is sharp at T1 and gradual afterwards. Excluding Dipper(high) reduces the T0--T1 macro-F1 drop to .112 and leaves the T3 interval at [.641, .664].
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{rq2_attribution_decay.pdf}
+\caption{RQ2 identity-collapse curve: held-out metrics of the T0-trained Human/LLM classifier with group-bootstrap 95\% intervals. Chance (.5) applies to balanced accuracy.}
+\label{fig:rq2}
+\end{figure}
+
+\begin{table}[t]
+\caption{RQ2 balanced accuracy with and without Dipper(high).}
+\label{tab:rq2}\centering\small
+\begin{tabular}{lrrrr}\toprule
+Condition & T0 & T1 & T2 & T3\\\midrule
+All variants & .800 & .669 & .646 & .631\\
+Without Dipper(high) & .800 & .691 & .667 & .652\\\bottomrule
+\end{tabular}
+\end{table}
+
+Error analysis explains part of the T1 drop. Dipper(high) produces error rates of 63.7\%, 62.8\% and 61.7\% at T1 on SciGen, TLDR and Yelp, consistent with its content replacement. Without it, SciGen and TLDR remain the hardest cells, particularly for ChatGPT at T2--T3, and Human precision stays low (.246 at T3; .232 with Dipper(high)) under the strong LLM-source imbalance. The failure is consistent with rewriting moving both classes toward a shared paraphraser style: in PCA space the domain-balanced Human--LLM centroid distance shrinks from .275 at T0 to .146 at T1 and .139 at T3, a 49\% reduction (Figure~\ref{fig:pca}), while the classifier's edge over chance falls by 56\%. PC1 contrasts dense, noun-heavy text with conversational text; PC2 contrasts numbers and names with verb-heavy clauses. The t-SNE view (Figure~\ref{fig:tsne}) shows Human and LLM points broadly intermixed rather than forming two clusters; the centroid distances provide the quantitative evidence for this picture.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=gap,clip=false,width=\columnwidth,height=3.0cm,xmin=-0.3,xmax=3.3,ymin=0,ymax=125,xtick={0,1,2,3},xticklabels={T0,T1,T2,T3},ytick={0,25,50,75,100},yticklabel={\pgfmathprintnumber{\tick}\%},ylabel={Style gap left (\% of T0)},ymajorgrids,grid style={black!12},axis lines*=left,tick label style={font=\scriptsize},label style={font=\scriptsize},legend style={font=\scriptsize,draw=none,fill=none,at={(0.99,0.99)},anchor=north east},legend cell align=left]
+\addplot[gapc,thick,mark=*,mark size=1.5pt] coordinates {(0,100) (1,52.9) (2,51.6) (3,50.6)};
+\node[font=\scriptsize,anchor=south,yshift=2pt] at (axis cs:0,100) {100\%};
+\node[font=\scriptsize,anchor=north,yshift=-2pt] at (axis cs:1,52.9) {53\%};
+\node[font=\scriptsize,anchor=south,yshift=2pt] at (axis cs:2,51.6) {52\%};
+\node[font=\scriptsize\bfseries,anchor=north east] at (rel axis cs:0.99,0.99) {(a)};
+\node[font=\scriptsize,anchor=south,yshift=2pt] at (axis cs:3,50.6) {51\%};
+\end{axis}
+\begin{axis}[at={(gap.outer south west)},anchor=outer north west,width=\columnwidth,height=3.8cm,xmin=-0.215,xmax=0.085,ymin=-0.35,ymax=0.22,grid=major,grid style={black!12},axis lines*=left,tick label style={font=\scriptsize,/pgf/number format/fixed},label style={font=\scriptsize},xlabel={$\leftarrow$ conversational \quad PC1 (24\%) \quad dense, noun-heavy $\rightarrow$},ylabel={$\leftarrow$ verbs \quad PC2 (10\%) \quad numbers $\rightarrow$},legend style={font=\scriptsize,draw=none,fill=none,at={(0.99,0.99)},anchor=north east},legend cell align=left]
+\addplot[black!50,densely dashed,forget plot] coordinates {(0.0515,-0.0414) (-0.0082,-0.3101)};
+\addplot[black!50,densely dashed,forget plot] coordinates {(0.0222,-0.0624) (-0.0472,-0.1904)};
+\addplot[black!50,densely dashed,forget plot] coordinates {(-0.0397,0.0133) (-0.1261,-0.0995)};
+\addplot[black!50,densely dashed,forget plot] coordinates {(-0.1057,0.1106) (-0.1757,-0.0097)};
+\addplot[humanc,thick,mark=*,mark size=1.5pt,-{Stealth[length=5pt]}] coordinates {(0.0515,-0.0414) (0.0222,-0.0624) (-0.0397,0.0133) (-0.1057,0.1106)};
+\addlegendentry{Human-written originals}
+\addplot[llmc,thick,mark=*,mark size=1.5pt,-{Stealth[length=5pt]}] coordinates {(-0.0082,-0.3101) (-0.0472,-0.1904) (-0.1261,-0.0995) (-0.1757,-0.0097)};
+\addlegendentry{LLM-written originals}
+\node[font=\tiny,anchor=west] at (axis cs:0.0545,-0.0414) {T0};
+\node[font=\tiny,anchor=north] at (axis cs:0.0222,-0.0684) {T1};
+\node[font=\tiny,anchor=south west] at (axis cs:-0.0377,0.0153) {T2};
+\node[font=\tiny,anchor=west] at (axis cs:-0.1027,0.1106) {T3};
+\node[font=\tiny,anchor=east] at (axis cs:-0.0112,-0.3101) {T0};
+\node[font=\tiny,anchor=north east] at (axis cs:-0.0492,-0.1944) {T1};
+\node[font=\tiny,anchor=east] at (axis cs:-0.1291,-0.0995) {T2};
+\node[font=\tiny,anchor=east] at (axis cs:-0.1787,-0.0097) {T3};
+\node[font=\tiny,anchor=west] at (axis cs:0.0247,-0.1758) {gap .28};
+\node[font=\tiny,anchor=west] at (axis cs:-0.1377,0.0505) {gap .14};\node[font=\scriptsize\bfseries,anchor=north west] at (rel axis cs:0.01,0.99) {(b)};
+\end{axis}
+\end{tikzpicture}
+\caption{Identity Trajectory. (a) Share of the T0 Human--LLM style gap left: the distance between the group centroids in PCA space (23 style features, domain-balanced). (b) The centroids; dashed lines show the gap.}
+\label{fig:pca}
+\end{figure}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{rq2_tsne_identity_trajectory.png}
+\caption{Identity Trajectory in t-SNE space for a balanced 2,800-record sample (exploratory; see Figure~\ref{fig:pca} for distances).}
+\label{fig:tsne}
+\end{figure}
+
+\subsection{RQ3: Do Paraphrasers Leave Fingerprints?}
+At T1, the random forest reaches 48.5\% accuracy (95\% CI 47.8--49.1\%) on the seven-way task, compared with 44.2\% for logistic regression and 14.6\% for the majority baseline. The confusion matrix (Figure~\ref{fig:rq3}) shows where fingerprints overlap. Dipper(high) (recall .82), ChatGPT (.71) and Pegasus(full) (.70) are recognized most often and standard Dipper in 39\% of cases. The three lightest rewriters are recognized least: PaLM (.29), Pegasus(slight) (.25) and Dipper(low) (.22). They keep the most wording (T1 BLEU .43, .84 and .52, against at most .42 for the other settings), so their rewrites still resemble the original rather than carrying a new fingerprint; they form the least separated class pairs, and no feature separates PaLM from Pegasus(slight) by more than 0.18 standard deviations. Many errors stay within one paraphraser: 19\% of standard Dipper rewrites are labeled Dipper(high), 21\% of Dipper(low) rewrites standard Dipper and 21\% of Pegasus(slight) rewrites Pegasus(full). Counting the right paraphraser at another setting as correct raises accuracy to 62.8\%. PaLM is confused mainly with ChatGPT (25\% of its rewrites). Permutation importance ranks average word length, mean sentence length, punctuation share, sentence-length variance and type--token ratio highest; dependency depth contributes little.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.84cm,y=0.5cm,font=\scriptsize]
+\foreach \row/\col/\pct/\shr/\tc in {0/0/71/71/white,0/1/10/10/black,0/2/5/05/black,0/3/5/05/black,0/4/2/02/black,0/5/5/05/black,0/6/3/03/black,1/0/25/25/black,1/1/29/29/black,1/2/12/12/black,1/3/10/10/black,1/4/6/06/black,1/5/11/11/black,1/6/7/07/black,2/0/8/08/black,2/1/9/09/black,2/2/39/39/black,2/3/11/11/black,2/4/19/19/black,2/5/10/10/black,2/6/4/04/black,3/0/14/14/black,3/1/13/13/black,3/2/21/21/black,3/3/22/22/black,3/4/9/09/black,3/5/12/12/black,3/6/9/09/black,4/0/2/02/black,4/1/2/02/black,4/2/7/07/black,4/3/2/02/black,4/4/82/82/white,4/5/4/04/black,4/6/1/01/black,5/0/6/06/black,5/1/5/05/black,5/2/5/05/black,5/3/3/03/black,5/4/3/03/black,5/5/70/70/white,5/6/8/08/black,6/0/15/15/black,6/1/10/10/black,6/2/13/13/black,6/3/11/11/black,6/4/5/05/black,6/5/21/21/black,6/6/25/25/black}{\fill[humanc!\pct!white] (\col,-\row) rectangle (\col+1,-\row-1); \node[text=\tc,inner sep=0pt] at (\col+0.5,-\row-0.5) {.\shr};}
+\draw[white,line width=0.8pt] (0,0) grid (7,-7);
+\draw[black!70,thick] (2,-2) rectangle (5,-5);
+\draw[black!70,thick] (5,-5) rectangle (7,-7);
+\foreach \lab [count=\k from 0] in {ChatGPT,PaLM,Dipper,Dip-low,Dip-high,Peg-full,Peg-slight}{\node[anchor=west,rotate=45,inner sep=1pt] at (\k+0.35,0.1) {\lab}; \node[anchor=east] at (-0.06,-\k-0.5) {\lab};}
+\node at (3.5,2.1) {Predicted setting};
+\node[rotate=90] at (-1.6,-3.5) {True setting};
+\end{tikzpicture}
+\caption{RQ3: random-forest confusion matrix for T1 paraphraser settings (48.5\% accuracy). Rows are true labels and columns predictions; each cell gives the row share. Boxes group the Dipper and Pegasus settings.}
+\label{fig:rq3}
+\end{figure}
+
+Fingerprints grow stronger with repetition (Figure~\ref{fig:rq3stage}): same-stage accuracy rises from 48.5\% at T1 to 52.9\% at T2 and 55.6\% at T3, and a T1-trained model still reaches 51.4\% on T3. Adding T0-relative change features lifts T1 accuracy to 82.1\% and makes the light settings easy to identify (recall .25 to .93 for Pegasus(slight) and .22 to .76 for Dipper(low)), because the size of the change is itself the signal. This assumes access to the original, and these models transfer less well across stages (63.4\% from T1 to T3). In leave-one-domain-out tests the rewrite-only model loses roughly 1--9 accuracy points, most for WP, SciGen and Yelp.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=.8\textwidth]{rq3_stage_persistence.png}
+\caption{RQ3: held-out seven-way accuracy for every train/test stage, with linguistic features only (left) and with T0-relative change features (right). Majority baseline 0.15.}
+\label{fig:rq3stage}
+\end{figure*}
+
+\section{Interactive Dashboard and Reproducibility}
+The Streamlit ``Decay'' dashboard serves 294 precomputed chains and 26 curated examples. A user picks a dataset, paraphraser and document to compare T0 and T3 side by side, sees directional entailment scores, and follows a live style-drift chart of vocabulary, structure, stylometry and meaning across T0--T3. Separate RQ1--RQ3 tabs show the results for all seven settings; the RQ2 tab adds the Identity Trajectory, whose PCA, t-SNE and centroid-distance data can be downloaded as CSV files. The app starts with \texttt{streamlit run} \texttt{streamlit\_app.py}, reads tracked data and needs no model inference. The repository README provides commands to reproduce the main experiments and rebuild the reported analyses from the supplied baseline score files, and 58 automated tests cover the metrics, splits and normalization.
+
+\section{Discussion}
+\subsection{Origin Cues Versus Rewriting Cues}
+The experiments separate three things: preservation of information, retention of original-source cues and acquisition of rewriting-system cues. A text can stay about the same subject and support most of the same propositions while its language changes substantially. At the same time, replacing one source of linguistic regularity adds another: RQ2 accuracy falls while RQ3 accuracy rises. The two tasks differ in targets, class counts and inputs, but the opposite directions fit the same account. Intensity also matters: pooling settings into one ``paraphrasing effect'' hides that Dipper(high) replaces content, Pegasus omits it and ChatGPT and PaLM mostly preserve it.
+
+\subsection{The Paradox of Authorial Identity}
+If every linguistic marker is replaced by an AI but the meaning remains, who is the author? Our data separate two kinds of provenance. Content provenance, meaning what the text claims, largely survives: on the balanced audit sample 70\% of T3 rewrites pass the bidirectional entailment criterion, against 3\% of unrelated pairs, and SBERT departure is only 0.30 of the unrelated-text level. Stylistic provenance, meaning how the text says it, increasingly reflects the rewriting system. By T3 vocabulary is 0.67 and stylometry 0.68 of the way to an unrelated text, the T0-trained source classifier has lost more than half of its margin over chance (80.0\% to 63.1\%), and the paraphraser setting itself has become easier to identify (48.5\% to 55.6\%).
+
+Our answer is that authorial identity under iterative paraphrasing has two dimensions. Substantial content from the original writer remains recoverable, while the linguistic form increasingly reflects the paraphraser, so stylometric features on rewritten text carry rewriting-system signals alongside fading source signals, and attributing ideas requires content-level evidence such as entailment against a candidate original. When Dipper(high) replaces content, semantic and stylistic continuity both break. Like the Ship of Theseus, the text persists through continuity of function (its meaning) while its material (its words) is replaced. These results concern source-category and paraphraser recoverability, not individual or legal authorship.
+
+\section{Limitations}
+Complete-chain selection excludes texts with missing stages, and group splits do not rule out related text under distinct keys. In RQ2, T0 weights unique originals while later stages pool paraphrase variants, the target is a binary source category rather than an individual writer, and bootstrap intervals describe uncertainty under one split. The NLI audit covers a balanced sample of 294 chains, can miss pragmatic meaning, negation and long-distance evidence, and relies on a model that has known failure modes \cite{luo2022}. Some original LLM texts contain boilerplate that may supply a source cue. PCA and t-SNE are low-dimensional summaries, and the centroid distances use training and test groups, so they are descriptive rather than held-out results. Each chain applies one paraphraser setting at every step, so we cannot test whether a later, different paraphraser overrides an earlier fingerprint. RQ3 is closed-set classification over seven settings of four systems with measurable losses on unseen domains. Pooled RQ1 values depend on the mix of settings; Dipper(high) raises the pooled meaning departure.
+
+\section{Conclusion and Takeaways}
+We draw four takeaways.
+\begin{enumerate}
+\item \textbf{The first rewrite does most of the damage.} Between 75\% and 82\% of each family's T3 departure, and the largest attribution drop, occur at T1. Robustness to a single paraphrase should be the minimum test for detectors and attribution models; further rounds add comparatively little.
+\item \textbf{Skin goes before skeleton, and meaning goes last.} Word n-grams depart more than POS n-grams of the same order, and SBERT departs least. Structural features are more stable under rewriting than lexical ones, but they are not invariant, so paraphrase-robust attribution should favor syntactic features while still training on rewritten text.
+\item \textbf{Embedding similarity overstates meaning preservation.} High SBERT scores coexist with omitted content (Pegasus) and contradicted claims (24\% of standard Dipper's T3 sentences). Paraphrase evaluation should add directional entailment to similarity.
+\item \textbf{Rewriting adds a new fingerprint as the old one fades.} The original source signal weakens while the paraphraser signal strengthens. Stylometric features on rewritten text increasingly reflect the rewriting system, although light rewriters such as Dipper(low) and Pegasus(slight) leave the weakest fingerprint, so the provenance of style and the provenance of content must be assessed separately.
+\end{enumerate}
+
+\section{Future Directions}
+First, a paired RQ2 evaluation with equal weights per original would separate content replacement from style change more cleanly. Second, a larger meaning audit with human annotation would estimate omissions, contradictions and pragmatic changes directly. Third, an individual-author corpus with more model families, decoding settings and held-out domains would test individual authorship and how long paraphraser fingerprints persist.
+
+\begingroup\sloppy
+\begin{thebibliography}{22}
+\bibitem{uchendu2020} Adaku Uchendu, Thai Le, Kai Shu, and Dongwon Lee. 2020. Authorship Attribution for Neural Text Generation. In \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}. Association for Computational Linguistics, 8384--8395. \url{https://doi.org/10.18653/v1/2020.emnlp-main.673}.
+\bibitem{kim2024} Zae Myung Kim, Kwang Lee, Preston Zhu, Vipul Raheja, and Dongyeop Kang. 2024. Threads of Subtlety: Detecting Machine-Generated Texts Through Discourse Motifs. In \emph{Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)}. Association for Computational Linguistics, 5449--5474. \url{https://doi.org/10.18653/v1/2024.acl-long.298}.
+\bibitem{altakrori2022} Malik Altakrori, Thomas Scialom, Benjamin C. M. Fung, and Jackie Chi Kit Cheung. 2022. A Multifaceted Framework to Evaluate Evasion, Content Preservation, and Misattribution in Authorship Obfuscation Techniques. In \emph{Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing (EMNLP)}. Association for Computational Linguistics, 2391--2406. \url{https://doi.org/10.18653/v1/2022.emnlp-main.153}.
+\bibitem{krishna2023} Kalpesh Krishna, Yixiao Song, Marzena Karpinska, John Wieting, and Mohit Iyyer. 2023. Paraphrasing Evades Detectors of AI-Generated Text, but Retrieval Is an Effective Defense. In \emph{Advances in Neural Information Processing Systems 36 (NeurIPS 2023)}. Curran Associates, Inc., 27469--27500. \url{https://doi.org/10.52202/075280-1195}.
+\bibitem{zhang2020} Tianyi Zhang, Varsha Kishore, Felix Wu, Kilian Q. Weinberger, and Yoav Artzi. 2020. BERTScore: Evaluating Text Generation with BERT. In \emph{Proceedings of the 8th International Conference on Learning Representations (ICLR 2020)}. OpenReview.net. \url{https://openreview.net/forum?id=SkeHuCVFDr}.
+\bibitem{tripto2024} Nafis Irtiza Tripto, Saranya Venkatraman, Dominik Macko, Robert Moro, Ivan Srba, Adaku Uchendu, Thai Le, and Dongwon Lee. 2024. A Ship of Theseus: Curious Cases of Paraphrasing in LLM-Generated Texts. In \emph{Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)}. Association for Computational Linguistics, 6608--6625. \url{https://doi.org/10.18653/v1/2024.acl-long.357}.
+\bibitem{shen2022} Lingfeng Shen, Lemao Liu, Haiyun Jiang, and Shuming Shi. 2022. On the Evaluation Metrics for Paraphrase Generation. In \emph{Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing (EMNLP)}. Association for Computational Linguistics, 3178--3190. \url{https://doi.org/10.18653/v1/2022.emnlp-main.208}.
+\bibitem{sjoblom2020} Eetu Sj\"oblom, Mathias Creutz, and Yves Scherrer. 2020. Paraphrase Generation and Evaluation on Colloquial-Style Sentences. In \emph{Proceedings of the Twelfth Language Resources and Evaluation Conference (LREC 2020)}. European Language Resources Association, 1814--1822. \url{https://aclanthology.org/2020.lrec-1.224/}.
+\bibitem{mitchell2023} Eric Mitchell, Yoonho Lee, Alexander Khazatsky, Christopher D. Manning, and Chelsea Finn. 2023. DetectGPT: Zero-Shot Machine-Generated Text Detection Using Probability Curvature. In \emph{Proceedings of the 40th International Conference on Machine Learning (ICML 2023)}. PMLR 202, 24950--24962. \url{https://proceedings.mlr.press/v202/mitchell23a.html}.
+\bibitem{zhai2022} Wanyue Zhai, Jonathan Rusert, Zubair Shafiq, and Padmini Srinivasan. 2022. Adversarial Authorship Attribution for Deobfuscation. In \emph{Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (ACL 2022), Volume 1: Long Papers}, 7372--7384. Association for Computational Linguistics. \url{https://aclanthology.org/2022.acl-long.509/}.
+\bibitem{sari2018} Yunita Sari, Mark Stevenson, and Andreas Vlachos. 2018. Topic or Style? Exploring the Most Useful Features for Authorship Attribution. In \emph{Proceedings of the 27th International Conference on Computational Linguistics (COLING 2018)}. Association for Computational Linguistics, 343--353. \url{https://aclanthology.org/C18-1029/}.
+\bibitem{zhu2021} Jian Zhu and David Jurgens. 2021. Idiosyncratic but not Arbitrary: Learning Idiolects in Online Registers Reveals Distinctive yet Consistent Individual Styles. In \emph{Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing (EMNLP)}. Association for Computational Linguistics, 279--297. \url{https://doi.org/10.18653/v1/2021.emnlp-main.25}.
+\bibitem{horvitz2024} Zachary Horvitz, Ajay Patel, Kanishk Singh, Chris Callison-Burch, Kathleen McKeown, and Zhou Yu. 2024. TinyStyler: Efficient Few-Shot Text Style Transfer with Authorship Embeddings. In \emph{Findings of the Association for Computational Linguistics: EMNLP 2024}. Association for Computational Linguistics, 13376--13390. \url{https://doi.org/10.18653/v1/2024.findings-emnlp.781}.
+\bibitem{fisher2024} Jillian Fisher, Ximing Lu, Jaehun Jung, Liwei Jiang, Zaid Harchaoui, and Yejin Choi. 2024. JAMDEC: Unsupervised Authorship Obfuscation using Constrained Decoding over Small Language Models. In \emph{Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL 2024), Volume 1: Long Papers}. Association for Computational Linguistics, 1552--1581. \url{https://doi.org/10.18653/v1/2024.naacl-long.87}.
+\bibitem{babakov2022} Nikolay Babakov, David Dale, Varvara Logacheva, and Alexander Panchenko. 2022. A Large-Scale Computational Study of Content Preservation Measures for Text Style Transfer and Paraphrase Generation. In \emph{Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics: Student Research Workshop}. Association for Computational Linguistics, 300--321. \url{https://doi.org/10.18653/v1/2022.acl-srw.23}.
+\bibitem{zhang2020pegasus} Jingqing Zhang, Yao Zhao, Mohammad Saleh, and Peter J. Liu. 2020. PEGASUS: Pre-training with Extracted Gap-sentences for Abstractive Summarization. In \emph{Proceedings of the 37th International Conference on Machine Learning (ICML 2020)}. PMLR 119, 11328--11339. \url{https://proceedings.mlr.press/v119/zhang20ae.html}.
+\bibitem{riverasoto2021} Rafael A. Rivera-Soto, Olivia Elizabeth Miano, Juanita Ordonez, Barry Y. Chen, Aleem Khan, Marcus Bishop, and Nicholas Andrews. 2021. Learning Universal Authorship Representations. In \emph{Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing (EMNLP)}. Association for Computational Linguistics, 913--919. \url{https://aclanthology.org/2021.emnlp-main.70/}.
+\bibitem{reimers2019} Nils Reimers and Iryna Gurevych. 2019. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. In \emph{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)}. Association for Computational Linguistics, 3982--3992. \url{https://doi.org/10.18653/v1/D19-1410}.
+\bibitem{papineni2002} Kishore Papineni, Salim Roukos, Todd Ward, and Wei-Jing Zhu. 2002. BLEU: a Method for Automatic Evaluation of Machine Translation. In \emph{Proceedings of the 40th Annual Meeting of the Association for Computational Linguistics (ACL 2002)}. Association for Computational Linguistics, 311--318. \url{https://doi.org/10.3115/1073083.1073135}.
+\bibitem{he2021deberta} Pengcheng He, Xiaodong Liu, Jianfeng Gao, and Weizhu Chen. 2021. DeBERTa: Decoding-enhanced BERT with Disentangled Attention. In \emph{Proceedings of the 9th International Conference on Learning Representations (ICLR 2021)}. OpenReview.net. \url{https://openreview.net/forum?id=XPZIaotutsD}.
+\bibitem{luo2022} Cheng Luo, Wei Liu, Jieyu Lin, Jiajie Zou, Ming Xiang, and Nai Ding. 2022. Simple but Challenging: Natural Language Inference Models Fail on Simple Sentences. In \emph{Findings of the Association for Computational Linguistics: EMNLP 2022}. Association for Computational Linguistics, 3449--3462. \url{https://doi.org/10.18653/v1/2022.findings-emnlp.252}.
+\bibitem{lin2004} Chin-Yew Lin. 2004. ROUGE: A Package for Automatic Evaluation of Summaries. In \emph{Text Summarization Branches Out}. Association for Computational Linguistics, Barcelona, Spain, 74--81. \url{https://aclanthology.org/W04-1013/}.
+\end{thebibliography}\endgroup
+\end{document}

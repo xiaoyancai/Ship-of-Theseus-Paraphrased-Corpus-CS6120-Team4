@@ -38,6 +38,12 @@ def class_labels(classes='canonical'):
     return list(dict.fromkeys(CLASS_SETS[classes].values()))
 
 
+def repo_relative(path):
+    """Path relative to the repository root when it lies inside it, so saved summaries hold no machine-specific path."""
+    path, root = Path(path).resolve(), Path(__file__).resolve().parents[1]
+    return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+
+
 def prepare_data(frame, stage='t1', classes='canonical'):
     mapping, labels = CLASS_SETS[classes], class_labels(classes)
     required = {'dataset', 'key', 'source', 'source_group', 'group_id', 'stage', 'paraphraser', *FEATURES}
@@ -141,7 +147,7 @@ def run(input_path, output_dir, figure_dir, seed=42, classes='canonical'):
     predictions.to_csv(output_dir / 'rq3_test_predictions.csv', index=False)
     data.groupby(['dataset', 'source_group', 'label']).size().rename('n').to_csv(output_dir / 'rq3_sample_counts.csv')
     summary = {'stage': 't1', 'classes': classes, 'labels': LABELS,
-               'settings': sorted(CLASS_SETS[classes]), 'features': FEATURES, 'seed': seed, 'test_fraction': 0.2, 'n_train_groups': len(train_ids), 'n_test_groups': len(test_ids), 'group_overlap': len(train_ids & test_ids), 'n_train': len(train), 'n_test': len(test), 'metrics': metrics, 'missing_feature_values': int(data[FEATURES].isna().sum().sum()), 'input': str(input_path)}
+               'settings': sorted(CLASS_SETS[classes]), 'features': FEATURES, 'seed': seed, 'test_fraction': 0.2, 'n_train_groups': len(train_ids), 'n_test_groups': len(test_ids), 'group_overlap': len(train_ids & test_ids), 'n_train': len(train), 'n_test': len(test), 'metrics': metrics, 'missing_feature_values': int(data[FEATURES].isna().sum().sum()), 'input': repo_relative(input_path)}
     (output_dir / 'rq3_summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(pd.DataFrame(metrics).to_string(index=False), flush=True)
     return summary

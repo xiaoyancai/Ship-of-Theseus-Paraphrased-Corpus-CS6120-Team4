@@ -11,10 +11,11 @@ its own.
 
 **Main finding:** the words change first, the grammar bends less, and the
 meaning mostly survives. As the original source's signal fades, the
-paraphraser's signal grows. Authorship splits: the content stays with the
-original writer, while the style increasingly belongs to the paraphraser.
+paraphraser's signal grows. Content and style come apart: much of the content
+remains traceable to the original writer, while the linguistic form
+increasingly reflects the paraphraser.
 
-- Paper: [`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf`](paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf)
+- Paper: [`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf`](paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf) (LaTeX source and figures in [`paper/`](paper/), see [Paper source](#paper-source))
 - Dashboard: `streamlit run streamlit_app.py` (see [Interactive dashboard](#interactive-dashboard))
 
 ## Research questions
@@ -46,8 +47,8 @@ sentence length, sentence-length variance, punctuation per 100 words and
 average word length).
 
 Dipper(high) often replaces the content instead of paraphrasing it: 16–88% of
-its T1 rewrites (depending on the domain) share fewer than 10% of their words
-with T0, against at most 3% for every other setting. It stays in the pooled
+its T1 rewrites (depending on the domain) have a word-set Jaccard similarity
+below 0.1 with T0, against at most 3% for every other setting. It stays in the pooled
 results, and we also report it separately.
 
 ## Results
@@ -117,10 +118,13 @@ accuracy rises from 64.0% to 72.3% (baseline 25.9%).
 ### What it means
 
 The original source's signal weakens (RQ2) while the paraphraser's grows (RQ3),
-and the meaning largely survives (RQ1). A T3 text therefore has two authors in
-different senses: the original writer remains the author of its ideas, and the
-last paraphraser becomes the author of its style. Stylometric attribution on
-rewritten text tends to find the most recent rewriter, not the originator.
+and the meaning largely survives (RQ1). Iterative rewriting weakens
+original-source signals while strengthening paraphraser-specific linguistic
+signals. Substantial content continuity can coexist with replacement of
+linguistic form, suggesting that content provenance and stylistic provenance
+should be assessed separately. Every rewrite in a chain uses the same
+paraphraser setting, so we cannot test whether a later, different paraphraser
+overrides an earlier one's fingerprint.
 
 **Limitations.** The results come from one English corpus with four paraphraser
 families in seven settings. "Author" means the Human or LLM source category, not an individual
@@ -230,15 +234,28 @@ RQ3 scripts one at a time: two at once oversubscribe the CPU and each slows down
 many times over (alone, the seven-way classifiers take under a minute and the
 follow-up a few minutes on an 8-core laptop).
 
-The notebooks in `notebooks/` walk through the same analyses interactively:
-`04` data preparation, `05` RQ1 style features, `06` RQ2 attribution, `07` RQ2
-Identity Trajectory and `08` RQ3. Notebooks `01`–`03` are exploratory.
+The notebooks in `notebooks/` walk through parts of the analysis interactively:
+`04` data preparation, `05` RQ1 structural and stylometric drift by paraphraser
+setting, `06` RQ2 attribution, `07` RQ2 Identity Trajectory and `08` the
+seven-way RQ3 classifiers (set `CLASSES = "canonical"` in it for the four-class
+run). The RQ1 similarity and meaning audits and the RQ3 follow-up run only as the
+scripts above. Notebooks `01`–`03` are exploratory.
 
 ### Tests
 
 ```bash
 python -m pytest -q
 ```
+
+### Paper source
+
+`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.tex` is the
+LaTeX source of the submitted PDF (ACM `sigconf` template). Run `pdflatex` twice
+inside `paper/` (`acmart` and `pgfplots` come with TeX Live and Overleaf); it
+reads its figures from `paper/figures/`. These are copies of the files in
+`figures/final_all7/`, `figures/final/` and `figures/update2/`, except
+`rq2_attribution_decay.pdf`, a compact version of the RQ2 attribution plot made
+for the paper (balanced accuracy and macro-F1 only).
 
 ## Repository layout
 
@@ -249,6 +266,6 @@ data/results/      result tables (CSV and JSON)
 data/dashboard/    precomputed data for the dashboard
 figures/           figures
 notebooks/         notebooks
-paper/             final paper
+paper/             final paper: PDF, LaTeX source and figures
 tests/             automated tests
 ```

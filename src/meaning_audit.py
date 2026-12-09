@@ -259,7 +259,11 @@ SCOPE_NAMES = {"canonical": "4 canonical paraphrasers", "all": "all 7 paraphrase
 
 
 def nli_departure(summary: pd.DataFrame, scope: str = "canonical") -> pd.Series:
-    """NLI F1 for a pooled scope (canonical or all) on the chance-normalized scale: (1 - F1) / (1 - chance F1)."""
+    """NLI F1 for a pooled scope (canonical or all) on the chance-normalized scale: (1 - F1) / (1 - chance F1).
+
+    Unlike the full-corpus metrics, which use a separate unrelated-text baseline per domain, the chance F1
+    here is one pooled mean over all unrelated pairs (30 per domain, 210 in total), as the paper states.
+    """
     f1 = summary[summary["metric"].eq("nli_f1")]
     chance = float(f1.loc[f1["scope"].eq("random"), "mean"].iloc[0])
     stage = f1[f1["scope"].eq(scope)].set_index("stage")["mean"]
