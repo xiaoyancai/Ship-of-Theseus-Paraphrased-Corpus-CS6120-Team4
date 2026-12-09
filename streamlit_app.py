@@ -172,10 +172,12 @@ def rq1_layers():
         },
         alt="Normalized departure of all 18 metrics at T1 to T3 for all seven paraphraser settings",
     )
+    sample_pairs = ranking.loc[ranking["metric"].isin(["rougeL_f1", "bertscore_f1"]),
+                               "n_pairs_per_stage"].max()
     st.caption("Normalized departure: 0 = identical to T0; 1 = as different as an unrelated text "
                "from the same domain. Raw scores are similarities (1 = identical to T0) or "
                "distances (0 = identical to T0), depending on the metric type. ROUGE-L and "
-               "BERTScore are computed on the dashboard sample only.")
+               f"BERTScore are computed on a stratified sample of {sample_pairs:,} chains per stage.")
 
     with st.expander("Meaning audit details (NLI sample)"):
         audit = meaning.loc[meaning["scope"].eq("all") & meaning["metric"].isin(list(NLI_LABELS))]
