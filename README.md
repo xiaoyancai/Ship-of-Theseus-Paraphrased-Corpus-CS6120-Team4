@@ -15,7 +15,7 @@ paraphraser's signal grows. Content and style come apart: much of the content
 remains traceable to the original writer, while the linguistic form
 increasingly reflects the paraphraser.
 
-- Paper: [`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf`](paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf) (LaTeX source and figures in [`paper/`](paper/), see [Paper source](#paper-source))
+- Paper: [`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf`](paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.pdf)
 - Dashboard: `streamlit run streamlit_app.py` (see [Interactive dashboard](#interactive-dashboard))
 
 ## Research questions
@@ -247,16 +247,6 @@ scripts above. Notebooks `01`–`03` are exploratory.
 python -m pytest -q
 ```
 
-### Paper source
-
-`paper/Tracing_Authorial_Identity_Through_Iterative_Paraphrasing.tex` is the
-LaTeX source of the submitted PDF (ACM `sigconf` template). Run `pdflatex` twice
-inside `paper/` (`acmart` and `pgfplots` come with TeX Live and Overleaf); it
-reads its figures from `paper/figures/`. These are copies of the files in
-`figures/final_all7/`, `figures/final/` and `figures/update2/`, except
-`rq2_attribution_decay.pdf`, a compact version of the RQ2 attribution plot made
-for the paper (balanced accuracy and macro-F1 only).
-
 ## Repository layout
 
 ```text
@@ -266,6 +256,6 @@ data/results/      result tables (CSV and JSON)
 data/dashboard/    precomputed data for the dashboard
 figures/           figures
 notebooks/         notebooks
-paper/             final paper: PDF, LaTeX source and figures
+paper/             final paper (PDF)
 tests/             automated tests
 ```
