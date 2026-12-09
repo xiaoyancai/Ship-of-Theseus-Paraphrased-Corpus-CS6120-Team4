@@ -138,20 +138,28 @@ def evidence():
 
 
 def identity_trajectory():
-    st.subheader("Human and LLM centroids in PCA space")
-    separation = load_result("update2/rq2_identity_separation.csv")
-    separation = separation.set_index(separation["stage"].str.upper()).reindex(STAGES)
-    st.line_chart(separation["centroid_distance"], y_label="PCA centroid distance")
-    st.caption("The saved RQ2 projection aggregates across seven datasets. "
-               "The distance measures separation in the projection.")
-    figure = st.radio("Projection", ["PCA", "t-SNE"], horizontal=True)
-    projection = "pca" if figure == "PCA" else "tsne"
-    st.image(str(ROOT / "figures" / "update2" / f"rq2_{projection}_identity_trajectory.png"))
-    for column, name, label in zip(st.columns(3),
-                                   ["pca_embeddings", "tsne_embeddings", "identity_separation"],
-                                   ["PCA coordinates", "t-SNE coordinates", "Centroid distances"]):
-        file = f"rq2_{name}.csv"
-        column.download_button(label, (RESULTS / "update2" / file).read_bytes(), file, "text/csv")
+    st.subheader("How close do human- and LLM-sourced texts get?")
+    st.image(str(ROOT / "figures" / "final" / "rq2_identity_gap.png"), width="stretch",
+             alt="One rewrite removes about half of the style difference between human- and "
+                 "LLM-sourced texts; T2 and T3 change it little, and it never reaches zero.")
+    st.caption("Left: the share of the T0 style gap left at each stage. The gap is the distance "
+               "between the average human-sourced and average LLM-sourced text in the PCA "
+               "projection of 23 style features. Right: where each group's average text sits; "
+               "dashed lines show the gap. The RQ2 classifier agrees: its edge over 50% chance "
+               "falls to 57% of its T0 value at T1 and 44% at T3.")
+    with st.expander("Individual texts (t-SNE)"):
+        st.image(str(ROOT / "figures" / "update2" / "rq2_tsne_identity_trajectory.png"),
+                 width="stretch",
+                 alt="Individual human- and LLM-sourced texts overlap heavily at every stage.")
+        st.caption("2,800 sampled texts. Individual texts overlap heavily at every stage, "
+                   "so the gap above is a difference between group averages.")
+    downloads = [("update2", "rq2_pca_embeddings.csv", "PCA coordinates"),
+                 ("update2", "rq2_tsne_embeddings.csv", "t-SNE coordinates"),
+                 ("update2", "rq2_identity_separation.csv", "Centroid distances"),
+                 ("final", "rq2_identity_gap.csv", "Difference left by stage")]
+    with st.expander("Data behind these charts", icon=":material/download:"):
+        for column, (folder, file, label) in zip(st.columns(len(downloads)), downloads):
+            column.download_button(label, (RESULTS / folder / file).read_bytes(), file, "text/csv")
 
 
 def main():

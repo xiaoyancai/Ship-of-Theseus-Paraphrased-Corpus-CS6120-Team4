@@ -43,3 +43,7 @@ data/processed/update3_multimodal_scores*.parquet
 data/results/update3_sample/
 figures/update3_sample/
 data/dashboard_sample/
+
+# Local AI assistant settings
+.agents/
+.claude/
